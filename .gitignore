@@ -1,0 +1,8 @@
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.pdf
+*.zip
+*.yaml
+.DS_Store

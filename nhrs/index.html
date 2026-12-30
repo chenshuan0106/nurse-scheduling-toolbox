@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>班表轉 NHRS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<meta name="claude:search" content="把病房 Excel 班表轉成 NHRS 上傳格式的網頁工具。拖入班表檔與人員名冊檔，網頁自動對照班別代碼，不確定的代碼可在頁面上填寫，再下載 NHRS 格式 xlsx。淺藍色介面，所有檔案只在瀏覽器內處理。">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:0 16px 48px}
+h2{font-size:19px;margin:0 0 10px}
+.scroll{overflow-x:auto}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px}
+.note{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);padding:28px 16px 22px}
+header div{max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(28px,5vw,42px);line-height:1.05;margin:0 0 8px}
+.drops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:18px}
+.drop{display:block;border:2px dashed var(--acc);border-radius:12px;padding:18px;background:var(--card);cursor:pointer}
+.drop.on{background:var(--ok)}
+.drop b{display:block;font-size:17px}
+.drop input{display:block;margin-top:8px;max-width:100%}
+.drop .st{margin-top:6px;font-size:14px;color:var(--mute)}
+</style>
+<style>
+#cover{position:fixed;inset:0;z-index:10;background:rgb(16 48 74/.35);overflow-y:auto;padding:32px 16px}
+#cover>div{max-width:720px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 22px}
+#cover h1{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0 0 6px}
+#cover ol{padding-left:1.4em;margin:18px 0}#cover li{margin-bottom:12px}
+#cover .tag{margin-right:4px}
+#cover[hidden]{display:none}
+.help{float:right;min-height:40px;padding:0 14px;font-size:15px}
+</style>
+<div id="cover" hidden role="dialog" aria-modal="true" aria-labelledby="cvT"><div>
+<h1 id="cvT">班表轉 NHRS</h1>
+<p class="note" style="margin:0">簡易操作說明</p>
+<ol>
+<li><b>放班表</b>：把排好的班表 Excel 拖進「① 病房班表」框，或點框選檔案。<b>一個分頁只放一版班表</b>，同一頁有好幾塊時只會讀最上面那塊；用代碼（D、O、P…）排的，分頁裡要留「代號／班時」對照表。網頁會自動選最新月份，確認上方顯示的人數和天數對不對。</li>
+<li><b>放名冊</b>：把上個月上傳 NHRS 的檔案拖進「② 人員名冊」框，網頁會自動帶入身分證和卡號。新進人員會顯示紅色，直接在表格裡補上。</li>
+<li><b>檢查班別代碼</b>：<br><span class="tag b">紅色</span>還沒對照，在右邊填 NHRS 代碼（點格子選，或直接輸入）<br><span class="tag w">黃色</span>系統猜的，確認一下對不對<br>填完按「記住這組對照」，下個月同一台電腦就不用再填。</li>
+<li><b>下載</b>：下方預覽沒有紅格後，按「下載 NHRS xlsx」，再把這個檔案上傳到 NHRS。</li>
+</ol>
+<p><b>注意</b></p>
+<ul style="padding-left:1.4em;margin:0 0 20px">
+<li>檔案只在這台電腦處理，不會上傳到網路。</li>
+<li>人員表格裡不需要上傳的人（例如行政助理），取消勾選就好。</li>
+</ul>
+<button id="cvGo">關閉</button>
+</div></div>
+<header><div>
+<button class="ghost help" id="cvOpen">操作說明</button>
+<h1>班表轉 NHRS</h1>
+<p class="note" style="margin:0">檔案只在這個瀏覽器裡處理，不會上傳。網頁只記住「班別代碼對照」，不記任何姓名、身分證或卡號。</p>
+<div class="drops">
+<label class="drop" id="dSrc"><b>① 病房班表（.xlsx）</b>一個分頁只放一版班表
+<input type="file" id="fSrc" accept=".xlsx,.xls"><div class="st" id="sSrc">尚未選擇</div></label>
+<label class="drop" id="dRos"><b>② 人員名冊（.xlsx / .csv）</b>需有「姓名、身分證、卡號」欄；上個月的 NHRS 上傳檔也可以
+<input type="file" id="fRos" accept=".xlsx,.xls,.csv"><div class="st" id="sRos">尚未選擇（可之後在下方手動填）</div></label>
+</div>
+</div></header>
+<main>
+<section id="secSheet" hidden>
+<h2>月份分頁</h2>
+<select id="sheetSel" aria-label="選擇分頁"></select>
+<span class="note" id="sheetInfo"></span>
+</section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td input[type=text]{width:100%;min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+tr.need td{background:var(--warn)}
+tr.miss td{background:var(--bad)}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;background:var(--ok);white-space:nowrap}
+.tag.w{background:var(--warn)}.tag.b{background:var(--bad)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+</style>
+<section id="secMap" hidden>
+<h2>班別代碼對照</h2>
+<div class="bar"><span class="note" id="mapInfo"></span><button class="ghost" id="saveMap">記住這組對照</button><button class="ghost" id="resetMap">還原預設</button></div>
+<div class="scroll"><table class="stack"><thead><tr><th>班表上的寫法</th><th>次數</th><th>NHRS 代碼</th><th>狀態</th></tr></thead><tbody id="mapBody"></tbody></table></div>
+<p class="note" style="margin:0 0 8px">格子裡 [ ] 括號的內容會自動去掉；沒排班的空格算「（空白）」，請填它要轉成例假還是休息日。</p>
+<datalist id="codes"></datalist>
+</section>
+
+<section id="secPpl" hidden>
+<h2>人員</h2>
+<p class="note" id="pplInfo" style="margin-top:0"></p>
+<div class="scroll"><table class="stack"><thead><tr><th>匯出</th><th>姓名</th><th>班表上原文</th><th>身分證</th><th>卡號</th><th>狀態</th></tr></thead><tbody id="pplBody"></tbody></table></div>
+</section>
+
+<style>
+#grid{font-size:13px}#grid td,#grid th{padding:3px 5px;text-align:center;white-space:nowrap;border:1px solid var(--line)}
+#grid td:first-child{text-align:left}
+#grid td.x{background:var(--bad)}
+.go{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+</style>
+<section id="secOut" hidden>
+<h2>預覽與下載</h2>
+<div class="go"><button id="dl">下載 NHRS xlsx</button><span class="note" id="outInfo"></span></div>
+<div class="scroll" style="margin-top:12px"><table id="grid"></table></div>
+</section>
+</main>
+
+<style>
+/* 護理排班工具箱共用樣式：四個工具都用同一段，要改請一起改 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d151d);--card:light-dark(#fff,#111c26);--field:light-dark(#f4f6fc,#0f1922);--band:light-dark(#e4e9fa,#1a2935);--ink:light-dark(#12172e,#e4ebf1);--mut:light-dark(#546778,#93a5b4);--line:light-dark(#d9deec,#2a3945);--acc:light-dark(#2b44d0,#9cc3e3);--on:light-dark(#fff,#0d151d);--badbg:light-dark(#f8e3e0,#4a2023);--bad:light-dark(#9c2a22,#f0a59d);--warnbg:light-dark(#f8efdc,#41351a);--warntx:light-dark(#6b4c1a,#e6cb93);--okbg:light-dark(#e7ebfc,#1b2f40);--oktx:light-dark(#2b44d0,#a9cbe6);--serif:"Montserrat","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Montserrat","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+.ui-w{max-width:1240px;margin-inline:auto;padding-inline:16px}
+.ui-t{font-size:28px;line-height:1.3;margin:0}
+h1,h2{font-family:var(--serif);font-weight:700}h2{font-size:21px;line-height:1.35}h3{font-size:16px}
+button,.btn{font:inherit;font-weight:500;min-height:44px;padding:0 20px;border-radius:99px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer}
+button:hover:not(:disabled),.btn:hover{background:var(--okbg);border-color:var(--acc);color:var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:is(button,.btn):is(.pri,.primary,.on,[aria-pressed=true]),:is(button,.btn):is(.pri,.primary,.on,[aria-pressed=true]):hover:not(:disabled){background:var(--acc);border-color:var(--acc);color:var(--on)}
+input:not([type=checkbox],[type=radio],[type=file]),select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.drop{border:1px solid var(--acc);border-radius:18px;background:var(--field);color:var(--ink)}
+.drop:hover,.drop.on,.drop.over{background:var(--okbg);border-color:var(--acc)}
+.ui-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:0 0 16px}
+th{color:var(--mut);font-weight:600}
+a,summary{color:var(--acc)}
+input[type=file]{max-width:100%;font-size:15px}::file-selector-button{font:inherit;font-weight:600;min-height:36px;padding:0 14px;margin-inline-end:10px;border-radius:99px;border:1px solid var(--acc);background:var(--card);color:var(--acc);cursor:pointer}
+
+:root{--mute:var(--mut);--warn:var(--warnbg);--bad:var(--badbg);--ok:var(--okbg)}
+header{background:none;padding:20px 16px 0}header h1{font-size:28px;line-height:1.2;margin:0 0 4px}
+main{padding-top:16px}section{border-radius:18px;padding:20px;margin:0 0 16px}h2{font-size:20px}
+#dl{background:var(--acc);color:var(--on)}
+.drop{padding:20px 16px}
+tr.miss td,#grid td.x{background:var(--badbg)}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script id="core">
+var Core = (function(){
+  const SURE = {'例假':'例假','休息日':'休息日','國定假':'國定假','休假':'休假','特別休假':'特休','特休':'特休','AA':'AA','AB':'AB','AC':'AC','AD':'AD','K':'K','12-08':'12-08'};
+  const GUESS = {'8-4':'AB','4-12':'AC','0-8':'AD',"8-12 1'-5' 行政":'AA',"8-12 1'-5'":'AA'};
+  const BLANK = '（空白）';
+  const norm = v => v==null ? '' : String(v).replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean).join(' ').replace(/\[[^\]]*\]/g,'').replace(/\s+/g,' ').trim();
+  const nospace = s => String(s??'').replace(/\s+/g,'');
+  const isEmp = t => /^[A-Z]{1,3}\d{4,}$/.test(t);
+  const CJK = /[\u4e00-\u9fff]/;
+  const SKIP = /^(代號|時數|班時|日期|星期|上班人數|行政班|白班|小夜|大夜|人數|合計|總計|小計|備註)/;
+  function splitName(s){
+    s = nospace(s);
+    const m = s.match(/^(.+?)(A?HN|N\d?|行助|NP|SV|書記)$/);
+    return m ? {name:m[1], rank:m[2]} : {name:s, rank:''};
+  }
+  // 找「1,2,3…」連續的日期列（至少 28 天）
+  function dateRow(row){
+    row = row||[];
+    for (let c=0;c<row.length;c++){
+      if (Number(row[c])!==1 || String(row[c]).trim()==='') continue;
+      const cols=[c];
+      while (cols.length<31 && Number(row[c+cols.length])===cols.length+1 && String(row[c+cols.length]).trim()!=='') cols.push(c+cols.length);
+      if (cols.length>=28) return cols;
+    }
+    return null;
+  }
+  // 分頁內的「代號／班時」對照表
+  function findLegend(rows){
+    for (let r=0;r<rows.length;r++){
+      const row=rows[r]||[];
+      for (let c=0;c<row.length;c++){
+        if (nospace(row[c])!=='代號') continue;
+        let br=-1;
+        for (let k=1;k<=4;k++) if (nospace(rows[r+k]?.[c])==='班時'){ br=r+k; break; }
+        if (br<0) continue;
+        const L={};
+        for (let x=c+1;x<row.length;x++){ const code=nospace(row[x]), t=norm(rows[br]?.[x]); if (code && t) L[code]=t; }
+        if (Object.keys(L).length) return L;
+      }
+    }
+    return null;
+  }
+  function parseSchedule(rows){
+    let ym = null;
+    for (let r=0;r<Math.min(6,rows.length);r++) for (const c of rows[r]||[]) {
+      const m = String(c??'').match(/(\d{2,3})\s*年\s*(\d{1,2})\s*月/); if (m && !ym) ym = {y:+m[1], m:+m[2]};
+    }
+    let h=-1, days=null;
+    for (let r=0;r<rows.length;r++){ days = dateRow(rows[r]); if (days){ h=r; break; } }
+    if (h<0) return {error:'找不到 1、2、3… 連續的日期列'};
+    const first = days[0], people = [];
+    for (let r=h+1;r<rows.length;r++){
+      const row = rows[r]||[];
+      if (dateRow(row)) break;                       // 下一個區塊，停
+      let t='';
+      for (let c=0;c<first;c++){ const v=nospace(row[c]); if (CJK.test(v) && !isEmp(v)){ t=v; break; } }
+      if (!t || SKIP.test(t)) continue;
+      const cells = days.map(c=>row[c]);
+      const filled = cells.filter(v=>v!=null && String(v).trim()!=='');
+      if (!filled.length) continue;
+      if (filled.filter(v=>typeof v==='number').length > filled.length/2) continue;  // 統計列
+      const next = (rows[r+1]||[]).slice(0,first).map(nospace).find(isEmp) || '';
+      const {name, rank} = splitName(t);
+      people.push({raw:t, name, rank, emp:next, shifts:cells.map(v=>norm(v)||BLANK)});
+    }
+    if (!people.length) return {error:'日期列左邊找不到人名'};
+    const legend = findLegend(rows); let translated = 0;
+    if (legend) for (const p of people) p.shifts = p.shifts.map(s => { const k=nospace(s); if (legend[k]){ translated++; return legend[k]; } return s; });
+    return {ym, nDays:days.length, people, legend: legend ? Object.keys(legend).length : 0, translated};
+  }
+  function parseRoster(rows){
+    let h=-1, ci={};
+    for (let r=0;r<Math.min(30,rows.length);r++){
+      const cells = (rows[r]||[]).map(nospace);
+      const n = cells.findIndex(x=>x==='姓名');
+      if (n>=0){ h=r; ci.name=n;
+        ci.id = cells.findIndex(x=>/身[分份]證|統一編號|證號|^ID$|^身分號/i.test(x));
+        ci.card = cells.findIndex(x=>/卡號|刷卡/.test(x));
+        ci.emp = cells.findIndex(x=>/^(員編|員工編號|員工代號|職編)$/.test(x));
+        break; }
+    }
+    if (h<0) return {error:'名冊找不到「姓名」欄'};
+    const list = [], seen = new Set();
+    for (let r=h+1;r<rows.length;r++){
+      const row = rows[r]||[]; const name = nospace(row[ci.name]);
+      if (!name || seen.has(name)) continue; seen.add(name);
+      list.push({name, id: ci.id>=0 ? nospace(row[ci.id]) : '', card: ci.card>=0 ? nospace(row[ci.card]) : '', emp: ci.emp>=0 ? nospace(row[ci.emp]) : ''});
+    }
+    return {list, hasId:ci.id>=0, hasCard:ci.card>=0, idHead: ci.id>=0 ? String(rows[h][ci.id]) : '', heads:(rows[h]||[]).filter(x=>x!=null&&String(x).trim()).map(String).slice(0,12)};
+  }
+  function match(people, roster){
+    const byEmp = new Map(), byName = new Map();
+    for (const p of roster){ if (p.emp) byEmp.set(p.emp,p); byName.set(p.name,p); }
+    return people.map(p => byEmp.get(p.emp) || byName.get(p.name) || null);
+  }
+  function buildAoa(people, map, nDays){
+    const head = ['姓名','身分證','卡號']; for (let d=1;d<=nDays;d++) head.push(d);
+    const aoa = [head];
+    for (const p of people) aoa.push([p.name, p.id||'', p.card||'', ...p.shifts.map(s => s ? (map[s]||'') : '')]);
+    return aoa;
+  }
+  return {SURE, GUESS, BLANK, norm, splitName, parseSchedule, parseRoster, match, buildAoa};
+})();
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'nhrs-code-map-v1';
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)||'{}')||{}; } catch(e) {}
+$('cvGo').addEventListener('click',()=>{$('cover').hidden=true;});
+$('cover').addEventListener('click',e=>{if(e.target.id==='cover')$('cover').hidden=true;});
+addEventListener('keydown',e=>{if(e.key==='Escape')$('cover').hidden=true;});
+$('cvOpen').addEventListener('click',()=>{$('cover').hidden=false;$('cover').scrollTop=0;});
+const S = {wb:null, srcName:'', sheet:'', sched:null, roster:null, map:{}, ppl:[]};
+
+function readFile(f){ return f.arrayBuffer().then(b => XLSX.read(b,{type:'array'})); }
+function rowsOf(ws, raw){ return XLSX.utils.sheet_to_json(ws,{header:1,raw,defval:null,blankrows:true}); }
+
+function setupDrop(lab, inp){
+  lab.addEventListener('dragover', e=>{e.preventDefault(); lab.classList.add('on');});
+  lab.addEventListener('dragleave', ()=>lab.classList.remove('on'));
+  lab.addEventListener('drop', e=>{e.preventDefault(); if (e.dataTransfer.files[0]){ inp.files = e.dataTransfer.files; inp.dispatchEvent(new Event('change')); }});
+}
+setupDrop($('dSrc'),$('fSrc')); setupDrop($('dRos'),$('fRos'));
+
+$('fSrc').addEventListener('change', async e=>{
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    S.wb = await readFile(f); S.srcName = f.name.replace(/\.[^.]+$/,'');
+    $('dSrc').classList.add('on'); $('sSrc').textContent = f.name;
+    const names = S.wb.SheetNames;
+    const pick = names.filter(n=>/^\d{5}$/.test(n)).sort().pop() || names[names.length-1];
+    $('sheetSel').innerHTML = names.map(n=>`<option ${n===pick?'selected':''}>${esc(n)}</option>`).join('');
+    $('secSheet').hidden = false;
+    loadSheet(pick);
+  } catch(err){ $('sSrc').textContent = '讀檔失敗：' + err.message; }
+});
+$('sheetSel').addEventListener('change', e=>loadSheet(e.target.value));
+
+$('fRos').addEventListener('change', async e=>{
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const wb = await readFile(f);
+    let r = null;
+    for (const n of wb.SheetNames){ r = Core.parseRoster(rowsOf(wb.Sheets[n], false)); if (!r.error) break; }
+    if (r.error){ $('sRos').textContent = r.error; return; }
+    S.roster = r.list; $('dRos').classList.add('on');
+    $('sRos').textContent = `${f.name}：${r.list.length} 人` + (r.hasId && r.hasCard ? '' : `（找不到${r.hasId?'':'身分證'}${!r.hasId&&!r.hasCard?'、':''}${r.hasCard?'':'卡號'}欄；名冊表頭是：${r.heads.join('、')}）`);
+    applyRoster(); renderPpl(); renderOut();
+  } catch(err){ $('sRos').textContent = '讀檔失敗：' + err.message; }
+});
+
+function loadSheet(n){
+  S.sheet = n;
+  const res = Core.parseSchedule(rowsOf(S.wb.Sheets[n], true));
+  if (res.error){ $('sheetInfo').textContent = '　' + res.error; ['secMap','secPpl','secOut'].forEach(i=>$(i).hidden=true); return; }
+  S.sched = res;
+  $('sheetInfo').textContent = '　' + (res.ym ? `${res.ym.y} 年 ${res.ym.m} 月，` : '') + `${res.nDays} 天，${res.people.length} 人` + (res.translated ? `；已用分頁內的代號表翻譯 ${res.translated} 格` : '');
+  S.ppl = res.people.map(p=>({...p, on:true, id:'', card:''}));
+  buildMap(); applyRoster();
+  renderMap(); renderPpl(); renderOut();
+  ['secMap','secPpl','secOut'].forEach(i=>$(i).hidden=false);
+}
+
+function counts(){
+  const c = {}; for (const p of S.ppl) for (const s of p.shifts) if (s) c[s]=(c[s]||0)+1; return c;
+}
+function statusOf(k){
+  if (!S.map[k]) return ['未填','b'];
+  if (k in saved && saved[k]===S.map[k]) return ['已記住',''];
+  if (k in Core.SURE && Core.SURE[k]===S.map[k]) return ['預設',''];
+  if (k in Core.GUESS && Core.GUESS[k]===S.map[k]) return ['推測，請確認','w'];
+  return ['手動填',''];
+}
+function buildMap(){
+  S.map = {};
+  for (const k of Object.keys(counts())) S.map[k] = saved[k] ?? Core.SURE[k] ?? Core.GUESS[k] ?? '';
+}
+const BASE_CODES=['AA','AB','AC','AD','K','12-08','例假','休息日','國定假','休假','特休','公假','病假','事假','婚假','喪假','產假','陪產假','補休','公差'];
+function renderCodes(){
+  const all=[...new Set([...BASE_CODES,...Object.values(saved),...Object.values(S.map)].filter(Boolean))];
+  $('codes').innerHTML=all.map(c=>`<option value="${esc(c)}">`).join('');
+}
+function renderMap(){
+  renderCodes();
+  const c = counts();
+  const keys = Object.keys(c).sort((a,b)=>c[b]-c[a]);
+  $('mapBody').innerHTML = keys.map((k,i)=>{
+    const [t,cls] = statusOf(k);
+    return `<tr class="${cls==='b'?'miss':cls==='w'?'need':''}"><td>${esc(k)}</td><td>${c[k]}</td><td><input type="text" list="codes" id="m${i}" data-k="${esc(k)}" value="${esc(S.map[k])}" placeholder="選擇或直接輸入" aria-label="${esc(k)} 的 NHRS 代碼"></td><td><span class="tag ${cls}" id="t${i}">${t}</span></td></tr>`;
+  }).join('');
+  const miss = keys.filter(k=>!S.map[k]).length, guess = keys.filter(k=>statusOf(k)[1]==='w').length;
+  $('mapInfo').textContent = `${keys.length} 種寫法` + (miss?`，${miss} 種未填`:'') + (guess?`，${guess} 種是推測`:'');
+}
+$('mapBody').addEventListener('input', e=>{
+  const k = e.target.dataset.k; if (k==null) return;
+  S.map[k] = e.target.value.trim();
+  const [t,cls] = statusOf(k), tr = e.target.closest('tr'), tag = tr.querySelector('.tag');
+  tag.textContent = t; tag.className = 'tag ' + cls; tr.className = cls==='b'?'miss':cls==='w'?'need':'';
+  renderOut();
+});
+$('mapBody').addEventListener('change', ()=>renderMap());
+$('saveMap').addEventListener('click', ()=>{
+  for (const [k,v] of Object.entries(S.map)) if (v) saved[k]=v;
+  try { localStorage.setItem(KEY, JSON.stringify(saved)); $('mapInfo').textContent = '已記住，下次會自動帶入'; } catch(e){ $('mapInfo').textContent = '這個瀏覽器無法記住（下次需重填）'; }
+  setTimeout(renderMap, 1200);
+});
+$('resetMap').addEventListener('click', ()=>{
+  saved = {}; try { localStorage.removeItem(KEY); } catch(e){}
+  buildMap(); renderMap(); renderOut();
+});
+
+function applyRoster(){
+  if (!S.roster || !S.ppl.length) return;
+  const m = Core.match(S.ppl, S.roster);
+  S.ppl.forEach((p,i)=>{ if (m[i]){ p.id = m[i].id || p.id; p.card = m[i].card || p.card; p.matched = true; } else p.matched = false; });
+}
+function pplStatus(p){
+  if (!p.on) return ['不匯出',''];
+  if (!p.id || !p.card) return [(!p.id&&!p.card)?'缺身分證、卡號':!p.id?'缺身分證':'缺卡號','b'];
+  return ['OK',''];
+}
+function renderPpl(){
+  $('pplBody').innerHTML = S.ppl.map((p,i)=>{
+    const [t,cls] = pplStatus(p);
+    return `<tr class="${cls==='b'?'miss':''}" data-i="${i}"><td><input type="checkbox" id="on${i}" data-f="on" ${p.on?'checked':''} aria-label="匯出 ${esc(p.name)}" style="width:22px;height:22px"></td>
+<td><input type="text" id="nm${i}" data-f="name" value="${esc(p.name)}" aria-label="姓名"></td>
+<td class="note">${esc(p.raw)}${p.emp?' · '+esc(p.emp):''}</td>
+<td><input type="text" id="id${i}" data-f="id" value="${esc(p.id)}" autocomplete="off" aria-label="身分證"></td>
+<td><input type="text" id="cd${i}" data-f="card" value="${esc(p.card)}" autocomplete="off" aria-label="卡號"></td>
+<td><span class="tag ${cls}">${t}</span></td></tr>`;
+  }).join('');
+  const on = S.ppl.filter(p=>p.on), bad = on.filter(p=>!p.id||!p.card).length;
+  $('pplInfo').textContent = (S.roster ? '' : '還沒放名冊，身分證、卡號可手動填。') + `匯出 ${on.length} 人` + (bad?`，${bad} 人資料不全`:'');
+}
+$('pplBody').addEventListener('input', e=>{
+  const f = e.target.dataset.f, tr = e.target.closest('tr'); if (!f||!tr) return;
+  const p = S.ppl[+tr.dataset.i];
+  p[f] = f==='on' ? e.target.checked : e.target.value.trim();
+  const [t,cls] = pplStatus(p); tr.className = cls==='b'?'miss':''; const tg = tr.querySelector('.tag'); tg.textContent=t; tg.className='tag '+cls;
+  renderOut();
+});
+$('pplBody').addEventListener('change', ()=>renderPpl());
+
+function renderOut(){
+  if (!S.sched) return;
+  const on = S.ppl.filter(p=>p.on), n = S.sched.nDays;
+  const aoa = Core.buildAoa(on, S.map, n);
+  let html = '<thead><tr><th>姓名</th>' + Array.from({length:n},(_,i)=>`<th>${i+1}</th>`).join('') + '</tr></thead><tbody>';
+  on.forEach((p,r)=>{ html += `<tr><td>${esc(p.name)}</td>` + aoa[r+1].slice(3).map((v,d)=>`<td class="${p.shifts[d]&&!v?'x':''}">${esc(v)}</td>`).join('') + '</tr>'; });
+  $('grid').innerHTML = html + '</tbody>';
+  const unm = on.reduce((a,p)=>a+p.shifts.filter(s=>s&&!S.map[s]).length,0);
+  const bad = on.filter(p=>!p.id||!p.card).length;
+  $('dl').disabled = unm>0 || !on.length;
+  $('outInfo').textContent = unm ? `還有 ${unm} 格代碼未對照，先在上面填完` : bad ? `${bad} 人缺身分證或卡號，仍可下載但上傳可能失敗` : '可以下載';
+}
+
+let dlApi = null;
+(async()=>{ try { dlApi = await window.claude?.use?.('downloads'); } catch(e){} })();
+$('dl').addEventListener('click', async ()=>{
+  const on = S.ppl.filter(p=>p.on);
+  const aoa = Core.buildAoa(on, S.map, S.sched.nDays);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  for (const k in ws){ if (k[0]!=='!' && ws[k].t==='s') ws[k].z='@'; }
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '班表設定');
+  const buf = XLSX.write(wb,{type:'array',bookType:'xlsx'});
+  const filename = `NHRS_${S.srcName}_${S.sheet}.xlsx`.replace(/[^\w\u4e00-\u9fff.\- ]/g,'_');
+  const blob = new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  try {
+    if (dlApi){ await dlApi.save({filename, data: blob}); $('outInfo').textContent = '已送出下載：' + filename; return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    $('outInfo').textContent = '已下載：' + filename;
+  } catch(err){ $('outInfo').textContent = '下載沒有完成：' + (err.message||err); }
+});
+}
+</script>
+</body>
+</html>

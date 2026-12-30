@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>排班需求整理</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<meta name="claude:search" content="給護理長用的每月排班需求整理工具。上傳平常用的排班 Excel、貼上 LINE 規則，網頁會讀出班別、要假和顏色，列出兩張表不一致的地方讓人點選決定，檢查每天人力夠不夠，最後產生一個整理好的 Excel 和一段訊息，交給排班 AI 助理。淺藍色介面，和護理排班工具箱同一套樣式。">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:0 max(4vw,16px) 64px}
+section{border-bottom:1px solid var(--line);padding:30px 0}
+h2{font-size:22px;line-height:1.25;margin:0 0 4px}h3{font-size:16px;margin:20px 0 8px}
+p{margin:0 0 12px;max-width:68ch}.mut{color:var(--mut);font-size:14px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--em);background:transparent;color:var(--emd);cursor:pointer}
+button.pri,button[aria-pressed=true]{background:var(--em);color:#fff;border-color:var(--em)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--em) 55%,transparent);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}[hidden]{display:none!important}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--em);color:#fff;padding:clamp(24px,4vw,40px) max(4vw,16px)}
+.top div{max-width:980px;margin:0 auto}.top h1{font-weight:800;font-size:clamp(32px,5vw,44px);line-height:1.05;margin:0 0 8px}.top p{margin:0}
+.drop{display:grid;place-items:center;text-align:center;gap:6px;border:2px dashed var(--em);border-radius:14px;padding:34px 16px;background:var(--field);cursor:pointer}
+.drop.on{background:var(--pk)}.drop b{font-size:20px}.drop input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.drop:focus-within{outline:3px solid color-mix(in srgb,var(--em) 55%,transparent)}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px}.three span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:18px}.kpi div{background:var(--field);border-radius:10px;padding:12px 14px}.kpi b{display:block;font-size:30px;line-height:1.1;font-weight:800}.kpi .hot{background:var(--pk)}
+#err{color:var(--bad);font-weight:600}
+</style>
+<header class="top"><div class="ui-w"><h1 class="ui-t">排班需求整理</h1><p>放上平常用的排班 Excel，把需要決定的地方點完，就能產生給 AI 助理的 Excel 和訊息。</p></div></header>
+<main>
+<section>
+  <h2>放上排班 Excel</h2>
+  <p class="mut">會讀班別分區、要假、紅字黑字、色塊和備註。職號不會讀取。檔案和備註只留在這台電腦，備註不會放進給 AI 的內容，除非你自己選。</p>
+  <label class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.csv,.pdf"><b>拖進來，或點這裡選檔案</b><span class="mut" id="fname">這個月的要班用 .xlsx、.xlsm</span></label>
+  <p id="err" role="alert"></p>
+  <div class="three" id="sheets" hidden>
+    <label><span>本月班表（分三班、有預排）</span><select id="sM"></select></label>
+    <label><span>上個月班表</span><select id="sL"></select></label>
+    <label><span>要班表</span><select id="sQ"></select></label>
+  </div>
+  <div id="ymw" hidden><h3>這是哪個月的</h3><p class="mut">檔案裡沒寫年月，先照星期推算，不對請改。</p><div class="row"><input id="yy" inputmode="numeric" style="width:90px" aria-label="民國年">年<input id="mm" inputmode="numeric" style="width:72px" aria-label="月">月</div></div>
+  <div class="kpi" id="kpi"></div>
+</section>
+
+<div id="rest" hidden>
+<style>
+.hc table{min-width:760px}.hc th{font-size:14px;color:var(--mut);font-weight:500;text-align:start;padding:6px}.hc td{padding:4px 6px}.hc td input{text-align:center;padding:8px 4px}.hc td:first-child{width:92px}.hc td:first-child input{font-weight:700}.hc td:nth-child(2){width:140px}.hc td:last-child{width:52px}.hc td button{padding:0;width:44px;border-color:var(--line);color:var(--mut)}.nc{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px;max-width:620px}.nc button{padding:0}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.set span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.sw{display:inline-block;width:26px;height:26px;border-radius:6px;border:1px solid var(--line);flex:none}.cl{display:grid;grid-template-columns:26px minmax(0,1fr) 170px;gap:12px;align-items:center;margin-bottom:8px}
+@media(max-width:600px){.cl{grid-template-columns:26px minmax(0,1fr)}.cl select{grid-column:1/-1}}
+</style>
+<style>#ado table,#ctt table{border-collapse:collapse}#ado th,#ctt th{font-size:14px;color:var(--mut);font-weight:500;text-align:start;padding:6px 16px 6px 0}#ado td,#ctt td{padding:3px 16px 3px 0;white-space:nowrap}#ctt input{width:130px}#ado select{min-width:120px}#aco[hidden],#aat[hidden]{display:none}#ctp{line-height:1.8}.fb{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--em);border-radius:8px;color:var(--emd);font-weight:600;cursor:pointer;position:relative}.fb input{position:absolute;opacity:0;inset:0;cursor:pointer}.fb:focus-within{outline:3px solid color-mix(in srgb,var(--em) 55%,transparent)}.gr{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.pt select{min-width:92px}:is(#ld,#ctl) button{border-color:var(--line);color:var(--ink);font-weight:500}:is(#ld,#ctl) button[aria-pressed=true]{background:var(--em);color:#fff;border-color:var(--em)}@media(max-width:600px){.gr{grid-template-columns:1fr}}</style>
+<section id="gw" hidden>
+  <h2>每一組是哪個班</h2>
+  <p class="mut">檔案用空白列把人分成幾組，四組時先照行政班、白班、小夜、大夜填好，不對再改。個別不一樣的人，在下面「每個人的需求」單獨改。</p>
+  <button id="gq"></button><div id="gl" style="margin-top:12px"></div>
+</section>
+<section>
+  <h2>這個月的規則</h2>
+  <p class="mut">把 LINE 上的排班訊息貼進來，會自動填好下面的欄位。</p>
+  <textarea id="line" rows="5" placeholder="1.三班人力：白班19/小夜18/大夜18。&#10;3.王小明上行政班，休假時可由陳小華、林小美上行政班。&#10;4.不算人力：張大同(1/3~1/5)"></textarea>
+  <div class="row" style="margin:10px 0 20px"><button class="pri" id="parse">讀取訊息</button><span class="mut" id="pmsg" aria-live="polite"></span></div>
+  <h3>每天每班要幾人</h3>
+  <p class="mut">一種班一列，沒有的班可以新增。週六、週日、國定假日沒填的話，會照左邊那格。</p>
+  <p class="mut" id="aan">AA+ 沒有自己一列時，算在 AA 的人數裡。</p>
+  <div class="hc scroll" id="hc"></div>
+  <div class="row" id="rq" style="margin-top:10px"></div>
+  <label class="ck" id="aat" hidden><input type="checkbox" id="ar">AA 由白班輪流，盡量每天換人</label><br>
+  <button id="lmb" style="margin-top:10px">照上個月 PDF 的實際人數帶入</button>
+  <h3>只有某幾天人數不同</h3>
+  <div id="ex"></div><button id="exadd">＋ 新增一天</button>
+  <div id="acw" hidden><h3>行政班</h3>
+  <div id="adw"><p class="mut">排好順位，AI 就知道每天的 AA+ 由誰上。排了以後 AA+ 會另外算，所以上面 AA 的人數不要包含行政班的人。</p><div id="ado" style="overflow-x:auto"></div><div id="adg"></div></div>
+  <label class="set" id="aco" style="margin-top:10px"><span>行政班的人算在白班人數裡嗎</span><select id="ac"><option value="">不算</option><option value="y">算</option></select></label></div>
+  <div id="admw"><h3>行政班</h3>
+  <div class="set"><label><span>主要人員（平日上，假日休）</span><select id="adm"></select></label><label style="grid-column:span 1"><span>可以代理的人，依順序用頓號隔開</span><input id="sub"></label></div></div>
+  <div id="ldw" hidden><h3>誰是 leader</h3><p class="mut">點名字選取，下個月會記得。</p><div class="row" id="ld"></div></div>
+  <h3>不算人力</h3>
+  <p class="mut">日期留空代表整個月。這段期間仍跟原本的班別上班，只是不計入人數。</p>
+  <div id="nc"></div><button id="ncadd">新增一位</button>
+  <h3>跨班支援</h3>
+  <p class="mut">人不夠時，哪一班的人可以去哪一班，每人每月最多幾天。沒寫的就是不可以。</p>
+  <div id="sp"></div><button id="spadd">新增一種支援</button>
+  <h3>休假與連班</h3>
+  <div class="set" id="set"></div><p id="spr" class="must" style="margin-top:10px"></p>
+  <h3>契約人員（四週 4 例 4 休）</h3>
+  <p class="mut" id="ctn"></p>
+  <details id="ctd"><summary>選擇契約人員</summary><div class="row" id="ctl" style="margin-top:8px"></div></details>
+  <div id="ctw"><div class="set" id="cts"></div><p id="ctp" style="margin:10px 0"></p><details><summary>每個人還要休幾天</summary><div id="ctt" style="overflow-x:auto;margin-top:8px"></div></details></div>
+  <h3>檔名和班別代碼</h3>
+  <p class="mut">代碼要跟排班系統裡設定的一樣，不然上傳會被擋。</p>
+  <div class="set"><label><span>單位</span><input id="wd" placeholder="病房代號"></label><label><span>白班代碼</span><input id="scD"></label><label><span>小夜代碼</span><input id="scE"></label><label><span>大夜代碼</span><input id="scN"></label></div>
+  <h3>上個月月底班</h3>
+  <p class="mut" id="ends"></p>
+  <div class="row" style="margin-bottom:8px"><label class="fb">放上個月班表（PDF 或月底班 CSV）<input type="file" id="file2" accept=".pdf,.csv"></label></div>
+  <details><summary>貼上或修改月底班</summary><textarea id="end0" rows="4" placeholder="王小明,D,2&#10;陳小華,OFF,1" aria-label="月底班"></textarea><button id="endb" style="margin-top:8px">讀取月底班</button><p class="mut" style="margin-top:8px">格式是「姓名,最後班別,連續幾天」。</p></details>
+  <div id="clw"><h3>名字底色代表什麼</h3><div id="cl"></div></div>
+  <div id="cdw"><h3>其他代碼</h3><div id="cd"></div></div>
+</section>
+
+<style>
+.cf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.cf p{margin:0}.cf .t{font-size:14px;color:var(--mut)}
+.must{color:var(--bad);font-weight:600}
+@media(max-width:600px){.cf{grid-template-columns:1fr}}
+</style>
+<section id="cfs">
+  <h2 id="cfh">兩張表不一樣，要你決定</h2>
+  <p class="mut" id="cfp"></p>
+  <div class="row" id="cfb"><button data-all="off">全部給假</button><button data-all="work">全部照預排</button><button data-all="">全部重選</button></div>
+  <div id="cf" style="margin-top:12px"></div>
+</section>
+
+<section id="nts">
+  <h2 id="nth"></h2>
+  <p class="mut">只列出可能影響排班的備註。沒選的話，照格子裡寫的處理。</p>
+  <div id="ntl" style="margin-top:12px"></div>
+</section>
+
+<style>
+.hm{min-width:860px;table-layout:fixed}.hm th,.hm td{text-align:center;padding:0;height:34px;font-size:13px;border:2px solid var(--bg)}.hm th:first-child{width:52px;text-align:start}.hm td{background:var(--field)}.hm .z{background:color-mix(in srgb,var(--em) 22%,var(--bg))}.hm .n{background:var(--pk);color:var(--bad);font-weight:800}.hm .h{color:var(--bad)}
+.sh{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:6px 16px;padding:12px 0;border-top:1px solid var(--line);align-items:center}.sh label{font-size:14px;color:var(--mut)}
+@media(max-width:600px){.sh{grid-template-columns:1fr}}
+</style>
+<section>
+  <h2 id="shh">每天人力夠不夠</h2>
+  <p class="mut">數字是扣掉休假後，比需要的人數多幾位。負數代表那天排不滿。這裡還沒算連上天數和接班休息，實際會更緊一點。</p>
+  <div class="scroll"><table class="hm" id="hm"></table></div>
+  <div id="sh" style="margin-top:14px"></div>
+</section>
+
+<style>
+.pt{min-width:860px}.pt th,.pt td{padding:8px;text-align:start;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}.pt th{color:var(--mut);font-weight:500}.pt .name{font-weight:600;white-space:nowrap}.tag{background:var(--pk);border-radius:5px;padding:1px 6px;font-size:12px;margin-inline-start:6px;font-weight:600}
+</style>
+<section>
+  <h2>每個人的需求</h2>
+  <div class="row" id="flt" style="margin:8px 0 4px"></div><label class="ck" style="margin-bottom:8px"><input type="checkbox" id="ntc"> 顯示備註</label>
+  <div class="scroll" style="max-height:460px;overflow-y:auto"><table class="pt" id="pt"></table></div>
+</section>
+
+<style>.out{background:var(--pk);border-radius:14px;padding:clamp(18px,3vw,28px);margin-top:32px;border:0}.out p{max-width:70ch}.out pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 "Noto Sans TC",system-ui,sans-serif;background:var(--bg);border-radius:10px;padding:16px;max-height:420px;overflow:auto;margin:0 0 14px}.out ol{margin:0 0 14px;padding-left:1.4em;max-width:72ch}.out li{margin:4px 0}.out a{color:var(--emd);font-weight:600}.ck{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}.ck input{width:22px;height:22px;min-height:0;accent-color:var(--em)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.out button:not(.pri){background:var(--bg)}</style>
+<section class="out">
+  <h2>交給 AI 助理排班</h2>
+  <p id="ost"></p>
+  <div class="row" role="radiogroup" aria-label="設定要怎麼開始"><label class="ck"><input type="radio" name="carry" value="2"> 我上傳 CSV，AI 改條件</label><label class="ck"><input type="radio" name="carry" value="1"> 全部交給 AI，沿用上個月</label><label class="ck"><input type="radio" name="carry" value="0"> 從零建立</label></div>
+  <ol id="st"><li><b>儲存與載入</b>：上傳上個月的設定檔。</li><li><b>日期</b>：改成 <span id="dr"></span>。</li><li><b>人員</b>：上傳「名單」。<span id="gone"></span></li><li><b>排班請求</b>：先按「清除個別人員對個別日期的請求」，再上傳「月底班」。</li><li><b>排班請求</b>：權重填 10000000，上傳「Request_all」；權重改 10000000000，再上傳「Request_high」。</li><li><b>AI 助理</b>：貼上訊息，讓它改條件。</li></ol>
+  <p class="mut" id="cyh">貼給 AI 之前，先到排班系統的「儲存與載入」上傳上個月的設定檔。規則會沿用，日期、人員和要假會換成這個月的。</p>
+  <label class="ck"><input type="checkbox" id="code"> 用代號 P01、P02 代替姓名</label>
+  <p class="mut">AI 助理的說明寫明對話不會匿名，也可能用來改進產品。勾選後，姓名不會出現在內容裡。</p>
+  <div class="row"><button class="pri" id="c4">1. 下載 4 個 CSV</button><button class="pri" id="xl">1. 下載 Excel</button><button class="pri" id="ai">2. 複製訊息</button><a id="go" href="https://dev.nursescheduling.org/ai-assistant" target="_blank" rel="noopener">3. 開啟 AI 助理，附檔並貼上 ↗</a></div>
+  <div class="row" style="margin-top:10px"><button id="ask">複製要問護理長的</button><button id="map" hidden>複製代號對照</button></div>
+  <p class="mut" id="omsg" aria-live="polite" style="margin-top:12px"></p>
+  <pre id="pre" tabindex="0" aria-label="給 AI 助理的內容"></pre>
+  <details><summary>其他格式</summary><div class="row" style="margin:8px 0"><button id="full">複製完整文字（不用附檔）</button><button id="aitxt">下載完整文字</button><button id="end">下載月底班 CSV</button><button id="sum">複製需求摘要</button><button id="dl">下載設定檔（不經過 AI）</button></div>
+  <p class="mut">設定檔是壓縮檔，解壓縮後到排班系統的「儲存與載入」上傳。裡面有姓名。</p></details>
+  <button id="clr" style="margin-top:12px">清除這台電腦上的資料</button>
+</section>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+/* 護理排班工具箱共用樣式：四個工具都用同一段，要改請一起改 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d151d);--card:light-dark(#fff,#111c26);--field:light-dark(#f4f6fc,#0f1922);--band:light-dark(#e4e9fa,#1a2935);--ink:light-dark(#12172e,#e4ebf1);--mut:light-dark(#546778,#93a5b4);--line:light-dark(#d9deec,#2a3945);--acc:light-dark(#2b44d0,#9cc3e3);--on:light-dark(#fff,#0d151d);--badbg:light-dark(#f8e3e0,#4a2023);--bad:light-dark(#9c2a22,#f0a59d);--warnbg:light-dark(#f8efdc,#41351a);--warntx:light-dark(#6b4c1a,#e6cb93);--okbg:light-dark(#e7ebfc,#1b2f40);--oktx:light-dark(#2b44d0,#a9cbe6);--serif:"Montserrat","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Montserrat","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+.ui-w{max-width:1240px;margin-inline:auto;padding-inline:16px}
+.ui-t{font-size:28px;line-height:1.3;margin:0}
+h1,h2{font-family:var(--serif);font-weight:700}h2{font-size:21px;line-height:1.35}h3{font-size:16px}
+button,.btn{font:inherit;font-weight:500;min-height:44px;padding:0 20px;border-radius:99px;border:1px solid var(--acc);background:transparent;color:var(--acc);cursor:pointer}
+button:hover:not(:disabled),.btn:hover{background:var(--okbg);border-color:var(--acc);color:var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:is(button,.btn):is(.pri,.primary,.on,[aria-pressed=true]),:is(button,.btn):is(.pri,.primary,.on,[aria-pressed=true]):hover:not(:disabled){background:var(--acc);border-color:var(--acc);color:var(--on)}
+input:not([type=checkbox],[type=radio],[type=file]),select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.drop{border:1px solid var(--acc);border-radius:18px;background:var(--field);color:var(--ink)}
+.drop:hover,.drop.on,.drop.over{background:var(--okbg);border-color:var(--acc)}
+.ui-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:0 0 16px}
+th{color:var(--mut);font-weight:600}
+a,summary{color:var(--acc)}
+input[type=file]{max-width:100%;font-size:15px}::file-selector-button{font:inherit;font-weight:600;min-height:36px;padding:0 14px;margin-inline-end:10px;border-radius:99px;border:1px solid var(--acc);background:var(--card);color:var(--acc);cursor:pointer}
+
+:root{--em:var(--acc);--emd:var(--acc);--pk:var(--badbg)}
+.top{background:none;color:var(--ink);padding:20px 0 0}.top div{max-width:1240px}.top h1{font-size:28px;font-weight:700;line-height:1.3;margin:0 0 4px}.top p{color:var(--mut)}
+main{max-width:1240px;padding:16px 16px 48px}
+main section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:0 0 16px}
+main section.out{background:var(--field);margin-top:0}.out button:not(.pri){background:var(--card)}
+.tag{background:var(--okbg);color:var(--oktx)}.kpi .hot{background:var(--warnbg)}
+.kpi b{font-family:var(--serif);font-size:30px;font-weight:600}.kpi div,.out pre,.tag{border-radius:10px}
+.drop{padding:28px 16px}.drop b{font-size:18px}
+.hc td button,.nc button,#ex button{border-radius:10px;border-color:var(--line);color:var(--mut);padding:0}
+</style>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>護理排班工具箱</title>
+<meta name="claude:search" content="護理排班工具的入口網站。3D 海報風格，醫療小物角色各代表一個工具：點滴袋是月底班、膠囊是排班需求整理、呼叫鈴是 AI 助理排班、識別證是班表轉 NHRS。點海報就在同一頁使用工具。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{--ink:#12172e;--w:#fff}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;color-scheme:light;background:#fff;color:var(--ink);font:400 16px/1.65 "Montserrat","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+a{color:inherit}p{margin:0}h1,h2{font-weight:700;margin:0;letter-spacing:.01em}
+:focus-visible{outline:3px solid #ffb13d;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;padding:10px clamp(16px,2.6vw,40px);border-bottom:1px solid #dfe3ee}
+.top h1{font-size:19px}.top h1 a{text-decoration:none}.top .tag{display:none}
+nav{display:flex;flex-wrap:wrap;gap:4px}nav a{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:99px;text-decoration:none;font-size:15px}
+nav a:hover{background:#eef1f8}nav a[aria-current]{background:var(--ink);color:#fff}
+.home{position:relative;display:block;border:0;padding:0;color:#fff;background:#3f97ec url(img/hero.webp) 62% 100%/cover;aspect-ratio:2/1;max-height:86vh;width:100%}
+.home nav{display:none}.home h1{position:absolute;left:clamp(20px,3.4vw,56px);top:clamp(20px,3.4vw,52px);font-size:clamp(40px,7.4vw,118px);line-height:1.12}.home h1 span{display:block}
+.home .tag{display:inline-flex}
+.tag{align-items:center;gap:8px;border:1px solid currentColor;border-radius:99px;padding:3px 16px;font-size:15px}
+.home>.tag{position:absolute;left:clamp(20px,3.4vw,56px);top:calc(clamp(20px,3.4vw,52px) + clamp(40px,7.4vw,118px)*2.24 + 14px)}
+@media(max-width:700px){.home{aspect-ratio:4/5}.home{background-position:56% 100%}.home h1{font-size:15vw}.home>.tag{display:none}}
+</style>
+<header class="top home" id="top">
+<h1><a href="#home"><span>護理排班</span><span>工具箱</span></a></h1>
+<nav id="nav" aria-label="工具"></nav>
+<p class="tag">每個月，照著 01 到 04 走</p>
+</header>
+<style>
+#v-home{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.p{position:relative;aspect-ratio:1;overflow:hidden;color:#fff;text-decoration:none;display:flex;flex-direction:column;padding:clamp(18px,2.2vw,36px);isolation:isolate}
+.p img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;transition:transform .8s cubic-bezier(.2,.8,.2,1)}.p:hover img{transform:scale(1.045)}
+.p h2{font-size:clamp(28px,3.1vw,50px);line-height:1.16}.p .tag{align-self:flex-start;display:inline-flex;margin-top:14px}
+.p .ft{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;font-size:15px;line-height:1.7}
+.p .io{max-width:19em}.p .io b{font-weight:500;opacity:.8;margin-inline-end:.7em}
+.p .no{font:500 clamp(56px,6.4vw,104px)/.78 "Montserrat",sans-serif;letter-spacing:-.03em}
+.p::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#0a103830,transparent 38%,transparent 58%,#0a103866)}
+@media(max-width:620px){#v-home{grid-template-columns:minmax(0,1fr)}}
+main{padding:0}#tools>section,#v-ai{max-width:1280px;margin:0 auto;padding:16px clamp(12px,2vw,24px) 48px}
+.hd{display:flex;justify-content:flex-end;font-size:14px;margin-bottom:4px}
+.old{grid-column:1/-1;padding:18px clamp(18px,2.6vw,40px) 40px;font-size:14px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+#v-ai{padding-top:40px}#v-ai h2{font-size:36px;margin-bottom:10px}ol.how{padding-inline-start:1.4em;max-width:62ch}.how li{margin:10px 0}
+.big{display:inline-grid;place-items:center;min-height:52px;padding:0 30px;border-radius:99px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;margin-top:16px}
+iframe{display:block;width:100%;min-height:70vh;border:0}
+</style>
+<main>
+<section id="v-home"></section>
+<section id="v-ai" hidden>
+<h2>交給 AI 助理排班</h2>
+<p>這一步在排班系統的網站上做，會另外開視窗。</p>
+<ol class="how">
+<li>在排班系統清掉舊的個人請求，上傳上一步下載的 4 個 CSV。</li>
+<li>到 AI 助理開新對話，貼上「排班需求整理」複製的訊息。</li>
+<li>排完下載 Excel，先檢查人數、要假和契約休假，再到下一步轉成 NHRS。</li>
+</ol>
+<a class="big" href="https://dev.nursescheduling.org/ai-assistant" target="_blank" rel="noopener noreferrer">開啟 AI 助理 ↗</a>
+</section>
+<div id="tools"></div>
+</main>
+<script type="module">
+{
+const $=s=>document.querySelector(s);
+const T=[
+ {id:'monthend',m:'drip',t:'月底班',s:'還剩幾滴，一看就知道',p:'monthend/',i:'上個月班表 PDF 或 Excel',o:'月底班、剩餘天數',alt:'一臉擔心的點滴袋'},
+ {id:'needs',m:'pill',t:'排班需求整理',s:'規則再多，裝成一顆',p:'needs/',i:'這個月要班、上個月班表',o:'4 個 CSV、給 AI 的訊息',alt:'裝滿小珠子的膠囊'},
+ {id:'ai',m:'bell',t:'AI 助理排班',s:'按一下，換它加班',i:'4 個 CSV 和訊息',o:'排好的班表 Excel',alt:'吐舌頭的呼叫鈴'},
+ {id:'nhrs',m:'badge',t:'班表轉 NHRS',s:'換張證件，系統才認得',p:'nhrs/',i:'排好的班表、人員名冊',o:'NHRS 上傳檔',alt:'面無表情的識別證'}
+],href=x=>x.p;
+$('#nav').innerHTML=T.map(x=>`<a href="#${x.id}">${x.t}</a>`).join('');
+$('#v-home').innerHTML=T.map((x,i)=>`<a class="p" href="#${x.id}"><img src="img/${x.m}.webp" alt="${x.alt}" width="840" height="840"><h2>${x.t}</h2><span class="tag">${x.s}</span><div class="ft"><div class="io">${x.i?`<div><b>要放</b>${x.i}</div><div><b>會拿到</b>${x.o}</div>`:x.n}</div><span class="no" aria-hidden="true">0${i+1}</span></div></a>`).join('');
+$('#tools').innerHTML=T.filter(x=>x.p).map(x=>`<section id="v-${x.id}" hidden><div class="hd"><a href="${href(x)}">單獨開啟 ↗</a></div><div id="e-${x.id}" title="${x.t}"><p>這裡沒辦法直接顯示，請<a href="${href(x)}">開啟${x.t}</a>。</p></div></section>`).join('');
+
+/* each tool is mounted once and then only hidden, so work in progress is kept when switching */
+const done={};
+function mount(x){if(!x.p||done[x.id])return;done[x.id]=1;const el=$('#e-'+x.id);
+  const f=document.createElement('iframe');f.src=x.p+'index.html';f.title=x.t;el.replaceChildren(f);
+  f.onload=()=>{try{const b=f.contentDocument.body,fit=()=>f.style.height=Math.max(600,b.offsetHeight+90)+'px';new ResizeObserver(fit).observe(b);fit()}catch(e){f.style.height='85vh'}}}
+function show(){
+  const h=location.hash.slice(1),x=T.find(t=>t.id===h),id=x?h:'home';$('#top').classList.toggle('home',!x);
+  for(const s of document.querySelectorAll('main section'))s.hidden=s.id!=='v-'+id;
+  for(const a of document.querySelectorAll('#nav a'))a.getAttribute('href')==='#'+id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  if(x)mount(x);scrollTo(0,0)}
+addEventListener('hashchange',show);show();
+}
+</script>
+</body>
+</html>
