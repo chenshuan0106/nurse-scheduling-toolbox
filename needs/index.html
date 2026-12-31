@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>排班需求整理</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
-<meta name="claude:search" content="給護理長用的每月排班需求整理工具。上傳平常用的排班 Excel、貼上 LINE 規則，網頁會讀出班別、要假和顏色，列出兩張表不一致的地方讓人點選決定，檢查每天人力夠不夠，最後產生一個整理好的 Excel 和一段訊息，交給排班 AI 助理。淺藍色介面，和護理排班工具箱同一套樣式。">
+<meta name="claude:search" content="給護理長用的每月排班需求整理工具。上傳平常用的排班 Excel、貼上 LINE 規則，網頁會讀出班別、要假和顏色，檢查每天人力夠不夠，最後產生一個整理好的 Excel 和一段訊息，交給排班 AI 助理。淺藍色介面，和護理排班工具箱同一套樣式。">
 <style>
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
@@ -33,17 +33,17 @@ button.pri,button[aria-pressed=true]{background:var(--em);color:#fff;border-colo
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-top:18px}.kpi div{background:var(--field);border-radius:10px;padding:12px 14px}.kpi b{display:block;font-size:30px;line-height:1.1;font-weight:800}.kpi .hot{background:var(--pk)}
 #err{color:var(--bad);font-weight:600}
 </style>
-<header class="top"><div class="ui-w"><h1 class="ui-t">排班需求整理</h1><p>放上平常用的排班 Excel，把需要決定的地方點完，就能產生給 AI 助理的 Excel 和訊息。</p></div></header>
+<header class="top"><div class="ui-w"><h1 class="ui-t">排班需求整理</h1><p>放上平常用的排班 Excel，確認幾個欄位，就能產生給 AI 助理的 Excel 和訊息。</p></div></header>
 <main>
 <section>
   <h2>放上排班 Excel</h2>
-  <p class="mut">會讀班別分區、要假、紅字黑字、色塊和備註。職號不會讀取。檔案和備註只留在這台電腦，備註不會放進給 AI 的內容，除非你自己選。</p>
+  <p class="mut">會讀班別分區、leader 底色和要班表。紅字是一定要休，黑字是希望休，不看預排班。職號不會讀取。檔案和備註只留在這台電腦，備註不會放進給 AI 的內容，除非你自己選。</p>
   <label class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.csv,.pdf"><b>拖進來，或點這裡選檔案</b><span class="mut" id="fname">這個月的要班用 .xlsx、.xlsm</span></label>
   <p id="err" role="alert"></p>
   <div class="three" id="sheets" hidden>
-    <label><span>本月班表（分三班、有預排）</span><select id="sM"></select></label>
+    <label><span>本月班表（只看分班和 leader）</span><select id="sM"></select></label>
     <label><span>上個月班表</span><select id="sL"></select></label>
-    <label><span>要班表</span><select id="sQ"></select></label>
+    <label><span>要班表（休假和指定班只看這張）</span><select id="sQ"></select></label>
   </div>
   <div id="ymw" hidden><h3>這是哪個月的</h3><p class="mut">檔案裡沒寫年月，先照星期推算，不對請改。</p><div class="row"><input id="yy" inputmode="numeric" style="width:90px" aria-label="民國年">年<input id="mm" inputmode="numeric" style="width:72px" aria-label="月">月</div></div>
   <div class="kpi" id="kpi"></div>
@@ -110,12 +110,6 @@ button.pri,button[aria-pressed=true]{background:var(--em);color:#fff;border-colo
 .must{color:var(--bad);font-weight:600}
 @media(max-width:600px){.cf{grid-template-columns:1fr}}
 </style>
-<section id="cfs">
-  <h2 id="cfh">兩張表不一樣，要你決定</h2>
-  <p class="mut" id="cfp"></p>
-  <div class="row" id="cfb"><button data-all="off">全部給假</button><button data-all="work">全部照預排</button><button data-all="">全部重選</button></div>
-  <div id="cf" style="margin-top:12px"></div>
-</section>
 
 <section id="nts">
   <h2 id="nth"></h2>

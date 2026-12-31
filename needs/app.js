@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],KEY
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SH=['D','E','N'],SN={D:'白班',E:'小夜',N:'大夜',A:'行政班',K:'上課／公務',OFF:'休'},WD='日一二三四五六';
 const CODES={'1':'OFF','休':'OFF','O':'OFF','OFF':'OFF','8-4':'D','4-12':'E','0-8':'N','D':'D','E':'E','N':'N','A':'A','K':'K','D+':'D+','E+':'E+','N+':'N+',AB:'D',AC:'E',AD:'N',AZ1:'OFF',AZ2:'OFF',AZ3:'OFF',AZ7:'OFF',AZ9:'OFF',C11:'OFF'};
-const blankR=()=>({h:{D:'',E:'',N:''},l:{D:3,E:3,N:3},adm:'',sub:'',nc:[],off:'',run:5,soft:4,pre:5,tr:3,col:{},code:{},dec:{},nd:{},dv:{},line:'',hw:{D:'',E:'',N:''},gm:{},sh:{},lead:[],mean:{},end:{},prev:null,ac:'',ward:'',sc:{D:'D',E:'E',N:'N'},ab:{h:'',w:''},aa:{h:'',w:''},lm:null,rows:[],ex:[],con:[],c0:'2026-11-30',cn:8,cw:1,tl:{},tk:{},sp:null,ad:{},ag:{},ar:true,hr:{}});
+const blankR=()=>({h:{D:'',E:'',N:''},l:{D:3,E:3,N:3},adm:'',sub:'',nc:[],off:'',run:5,soft:4,tr:3,col:{},code:{},dec:{},nd:{},dv:{},line:'',hw:{D:'',E:'',N:''},gm:{},sh:{},lead:[],mean:{},end:{},prev:null,ac:'',ward:'',sc:{D:'D',E:'E',N:'N'},ab:{h:'',w:''},aa:{h:'',w:''},lm:null,rows:[],ex:[],con:[],c0:'2026-11-30',cn:8,cw:1,tl:{},tk:{},sp:null,ad:{},ag:{},ar:true,hr:{}});
 let B=null,X=null,R=blankR(),flt='D';          // B workbook, X parsed month, R answers
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({B,R}))}catch(e){}};
 
@@ -69,13 +69,11 @@ function build(){
   const y=ym[0]+1911,mo=ym[1],days=new Date(y,mo,0).getDate(),qn=Q&&new Map(Q.ppl.map(p=>[p.n,p])),ln=L&&new Map(L.ppl.map(p=>[p.n,p]));
   const ppl=M.ppl.filter(p=>B.single||(qn?qn.has(p.n):p.left));
   const free=[];for(let k=1;k<=days;k++){const w=new Date(y,mo-1,k).getDay();if(w===0||w===6||(B.hol||[]).includes(k))free.push(k)}
-  const mark={};for(let k=0;k<days;k++){const c={};ppl.forEach(p=>{const b=p.d[k]?.[2];if(!white(b))c[b]=(c[b]||0)+1});for(const b in c)if(c[b]>12&&c[b]>ppl.length*.15)mark[k]=b}
   const unk={},unk0={};
   const cv=t=>{if(!t)return'';const u=t.toUpperCase().replace(/[－–~～]/g,'-');if(CODES[u])return CODES[u];unk0[t]=1;const m=R.code[t];if(m)return m==='-'?'':m==='='?'='+t:m;unk[t]=(unk[t]||0)+1;return''};
-  X={y,mo,days,free,mark,unk,unk0,pre:0,
+  X={y,mo,days,free,unk,unk0,
     ppl:ppl.map(p=>{const q=qn?.get(p.n),l=ln?.get(p.n);
-      const P=[],W=[],C=[],T=[];for(let k=0;k<days;k++){const a=B.single?['',null,null]:p.d[k]||['',null,null],b=(B.single?p:q)?.d[k]||['',null,null];T.push(b[3]||a[3]||'');P.push(cv(a[0]));W.push(!cv(b[0])?'':cv(b[0]));C.push(dark(b[1])?0:1);
-        if(!a[0]&&!white(a[2])&&mark[k]!==a[2]&&!b[0]&&!(k>=10))P[k]='*'}
+      const P=[],W=[],C=[],T=[];for(let k=0;k<days;k++){const a=B.single?['',null,null]:p.d[k]||['',null,null],b=(q||(qn?null:p))?.d[k]||['',null,null];T.push(b[3]||'');P.push(a[0]?cv(a[0]):'');W.push(!cv(b[0])?'':cv(b[0]));C.push(dark(b[1])?0:1);}
       let H=[];if(l){H=l.d.map(c=>{const t=cv(c?c[0]:'');return t==='OFF'?'OFF':t?({A:'D',K:'D'}[t]||t[0]):(l.s||'D')});const z=H[H.length-1];let c=0;while(H[H.length-1-c]===z)c++;H=Array(c).fill(z)}
       const e=R.end[p.n];if(e)H=Array(e[1]).fill(e[0]);
       return{n:p.n,g:p.g,fresh:ln?!l:!!R.prev&&!R.prev.includes(p.n),s:R.sh[p.n]??(B.single?R.gm[p.g]||'':p.s||'D'),bg:white(p.bg)?'':p.bg,P,W,C,T,H,hs:l?.s||e?.[2]||(e&&e[0]!=='OFF'?e[0]:'')}})};
@@ -108,26 +106,14 @@ const spL=()=>(R.sp||[]).filter(r=>r.a&&r.b&&r.a!==r.b&&+r.n>0);
 /* total days off this month minus the target: + means more people than the headcount can use */
 function spare(){if(!R.h.D||X.todo)return 0;let a=0,b=0;const w=X.ppl.filter(p=>!whole(p.n)),aa=ordOn()&&aaIn();for(let k=1;k<=X.days;k++){w.forEach(p=>{if(want(p,k).c!=='K'&&!ncOn(p.n,k))a++});dayN(k).forEach(v=>b+=v);if(aa||R.adm)b++}return a-b-(+R.off||0)*w.length}
 
-/* ---------- conflicts ---------- */
-function conflicts(){
-  if(B.single)return[];
-  const adm=[R.adm,...names(R.sub)],o=[];
-  X.ppl.forEach(p=>{for(let k=1;k<=X.days;k++){const P=p.P[k-1],W=p.W[k-1];let t='';
-    if(W==='OFF'&&P!=='OFF')t=P?'a':'b';
-    else if(W&&W!=='OFF'&&P!==W&&P!=='*'&&!(base(W)===base(P)))t='c';
-    else if(!W&&k>R.pre&&!adm.includes(p.n)&&!whole(p.n)){if(P==='OFF')t='d';else if(P==='K')t='e'}
-    if(!t)continue;const last=o[o.length-1];
-    if(last&&last.n===p.n&&last.t===t&&last.P===P&&last.m===p.C[k-1]&&last.W===W)last.k.push(k);else o.push({n:p.n,t,P,W,m:p.C[k-1],k:[k]})}});
-  return o;
-}
-const ck=(c,k)=>`${c.n}|${k}`,decOf=c=>R.dec[ck(c,c.k[0])]||'';
+const ck=(c,k)=>`${c.n}|${k}`;
 /* notes on cells that may change the schedule; shown here only, never exported unless asked */
 function notes(){
   const cnt={},o=[];X.ppl.forEach(p=>new Set(p.T.filter(Boolean)).forEach(t=>cnt[t]=(cnt[t]||0)+1));
-  X.ppl.forEach(p=>p.T.forEach((t,i)=>{if(!t||cnt[t]>Math.max(3,X.ppl.length*.3))return;const k=i+1,W=p.W[i],P=p.P[i],empty=!W&&!P;let y='';
+  X.ppl.forEach(p=>p.T.forEach((t,i)=>{if(!t||cnt[t]>Math.max(3,X.ppl.length*.3))return;const k=i+1,W=p.W[i],empty=!W;let y='';
     const mo=[...t.matchAll(/(\d{1,2})\/\d{1,2}/g)].map(m=>+m[1]).filter(m=>m<13);
     if(/無法|不能|不要|最多|連[上續]?[四五六4-6]|連上|轉班/.test(t)&&!/必休/.test(t))y='limit';
-    else if((W==='OFF'||P==='OFF')&&mo.length&&!mo.includes(X.mo))y='old';
+    else if(W==='OFF'&&mo.length&&!mo.includes(X.mo))y='old';
     else if(W==='OFF'&&/沒.{0,6}(就|不用)|不一定|看情況|如果|可不休/.test(t))y='cond';
     else if(W==='OFF'&&!p.C[i]&&/必休|一定要|務必/.test(t))y='must';
     else if(empty&&k>0&&!whole(p.n))y='blank';
@@ -137,18 +123,10 @@ function notes(){
 const NT={limit:['像是個別限制',[['tell','寫進給 AI 的訊息'],['ok','不用管']]],old:['寫的是別的月份，可能是舊備註',[['ok','照樣休'],['no','不用休']]],cond:['有條件的休假',[['ok','照樣休'],['no','不用休']]],must:['黑字，但備註寫一定要休',[['must','一定要休'],['ok','維持希望休']]],blank:['有備註，但格子沒寫休假',[['wish','希望休'],['must','一定要休'],['ok','不用管']]]};
 function rNt(){const l=notes(),u=l.filter(c=>!R.nd[ck(c,c.k[0])]).length;$('#nts').hidden=!l.length;$('#nth').textContent=`${l.length} 則備註請看一下${u?`，還有 ${u} 則`:'，都看完了'}`;
   $('#ntl').innerHTML=l.map((c,i)=>`<div class="cf"><div><p><b>${esc(c.n)}</b>（${SN[X.by[c.n].s]||'還沒選班別'}）${dl(c.k)}</p><p class="t">「${esc(c.t)}」　${NT[c.y][0]}</p></div><div class="row">${NT[c.y][1].map(([v,t])=>`<button data-nt="${i}" data-v="${v}" aria-pressed="${R.nd[ck(c,c.k[0])]===v}">${t}</button>`).join('')}</div></div>`).join('')}
-/* final demand for a person/day: {c:code|'' , lv: 2 must,1 wish,3 preset} */
+/* what a person asked for on a day, from the request sheet only: {c:code|'', lv: 2 must (red), 1 wish (black)} */
 function want(p,k){
   const x=R.nd[`${p.n}|${k}`];if(x==='must')return{c:'OFF',lv:2};if(x==='wish')return{c:'OFF',lv:1};if(x==='no')return{c:'',lv:0};
-  const P=p.P[k-1],W=p.W[k-1],d=R.dec[`${p.n}|${k}`]||'';
-  const pre=P==='*'?{c:p.s,lv:3}:P?{c:P,lv:3}:{c:'',lv:0};
-  if(B.single)return W?W==='OFF'?{c:'OFF',lv:p.C[k-1]?2:1}:{c:W,lv:2}:{c:'',lv:0};
-  if(W==='OFF'){if(P==='OFF')return{c:'OFF',lv:p.C[k-1]?2:k<=R.pre?3:1};return d==='work'?(P?pre:{c:'',lv:0}):{c:'OFF',lv:p.C[k-1]||d==='off'?2:1}}
-  if(W)return d==='off'?{c:P==='OFF'?'OFF':W,lv:3}:d==='work'&&P?pre:{c:W,lv:2};
-  if(P==='*')return pre;
-  if(k<=R.pre)return pre;
-  if(P==='OFF'||P==='K'){const adm=[R.adm,...names(R.sub)];if(adm.includes(p.n)||whole(p.n))return{c:'',lv:0};return d==='work'?{c:'',lv:0}:{c:P,lv:P==='K'?3:2}}
-  return{c:'',lv:0};
+  const W=p.W[k-1];return W?{c:W,lv:W!=='OFF'||p.C[k-1]?2:1}:{c:'',lv:0};
 }
 const dt=k=>{const w=new Date(X.y,X.mo-1,k).getDay();return(B.hol||[]).includes(k)?3:w===6?1:w===0?2:0};
 const rn=(r,k)=>{const e=R.ex.find(e=>e.c===r.c&&pd(e.d)===k&&e.v!==''&&e.v!=null);return e?+e.v:+rv(r,dt(k))||0},dflt=(k,s)=>R.rows.filter(r=>r.g===s).reduce((a,r)=>a+rn(r,k),0),need=(k,s)=>+(R.dv[k+s]??dflt(k,s))||0;
@@ -183,7 +161,7 @@ function rRules(){
   const opt=(v)=>'<option value="">選擇</option>'+X.ppl.map(p=>`<option${p.n===v?' selected':''}>${esc(p.n)}</option>`).join('');
   $('#adm').innerHTML=opt(R.adm);$('#sub').value=R.sub;
   $('#nc').innerHTML=R.nc.map((r,i)=>`<div class="nc" data-i="${i}"><select data-f="n" aria-label="姓名">${opt(r.n)}</select><input data-f="a" placeholder="從 ${X.mo}/3" aria-label="開始" value="${esc(r.a)}"><input data-f="b" placeholder="到 ${X.mo}/5" aria-label="結束" value="${esc(r.b)}"><button data-x aria-label="刪除">✕</button></div>`).join('');
-  $('#set').innerHTML=[['off','每人目標休幾天'],['run','最多連上幾天'],['soft','盡量不超過幾天'],['pre','月初預排到幾號'],['tr','可延續上月班別到幾號']].map(([k,t])=>`<label><span>${t}</span><input inputmode="numeric" data-r="${k}" value="${esc(R[k])}"></label>`).join('')+`<label><span>國定假日（幾號，用頓號隔開）</span><input id="hol" value="${esc((B.hol||[]).join('、'))}"></label>`;
+  $('#set').innerHTML=[['off','每人目標休幾天'],['run','最多連上幾天'],['soft','盡量不超過幾天'],['tr','可延續上月班別到幾號']].map(([k,t])=>`<label><span>${t}</span><input inputmode="numeric" data-r="${k}" value="${esc(R[k])}"></label>`).join('')+`<label><span>國定假日（幾號，用頓號隔開）</span><input id="hol" value="${esc((B.hol||[]).join('、'))}"></label>`;
   $('#ymw').hidden=!B.single;$('#gw').hidden=!B.single;$('#preh')&&0;
   if(B.single){$('#yy').value=B.ym[0];$('#mm').value=B.ym[1];const g={};X.ppl.forEach(p=>(g[p.g]=g[p.g]||[]).push(p.n));const G=Object.entries(g);
     $('#gl').innerHTML=G.map(([i,l])=>`<div class="gr"><div><b>第 ${+i+1} 組，${l.length} 人</b><div class="mut">${esc(l.join('、'))}${(q=>q?`<br>上個月：${q}`:'')(SH.map(s=>{const c=l.filter(n=>X.by[n].hs===s).length;return c?`${SN[s]} ${c}`:''}).filter(Boolean).join('、'))}</div></div><select data-g="${i}" aria-label="第 ${+i+1} 組的班別">${[['','選擇班別'],['A','行政班'],['D','白班'],['E','小夜'],['N','大夜']].map(([v,t])=>`<option value="${v}"${(R.gm[i]||'')===v?' selected':''}>${t}</option>`).join('')}</select></div>`).join('');$('#gq').hidden=G.length!==4&&G.length!==3;$('#gq').textContent=G.length===4?'照順序：行政班、白班、小夜、大夜':'照順序：白班、小夜、大夜'}
@@ -198,15 +176,6 @@ function rRules(){
   $('#cd').innerHTML=u.map(t=>`<div class="cl"><b>${esc(t)}</b><span class="mut">${X.unk[t]?`出現 ${X.unk[t]} 次`:'已設定'}</span><select data-code="${esc(t)}" aria-label="代碼意思">${[['','還沒決定（先略過）'],['OFF','休假'],['D','白班'],['E','小夜'],['N','大夜'],['A','行政班'],['K','上課／公務'],['=','其他白班時段（算白班人數）'],['-','不用管']].map(([v,n])=>`<option value="${v}"${(R.code[t]||'')===v?' selected':''}>${n}</option>`).join('')}</select>${R.code[t]==='='?`<span></span><input data-mean="${esc(t)}" placeholder="這個班幾點到幾點，例如 8-12、1-5" aria-label="${esc(t)} 的時間" value="${esc(R.mean[t]||'')}">`:''}</div>`).join('');
 }
 const dl=k=>k.map(D).join('、'),pn=c=>c&&c[0]==='='?c.slice(1):c==='*'?'色塊（上班）':SN[base(c)]||c;
-function cfText(c){const m=c.m?'一定要休':'希望休';return{a:`要班表${m}，預排表已排${pn(c.P)}`,b:`要班表${m}，預排表是空白`,c:`要班表寫${pn(c.W)}，預排表${c.P?'寫'+pn(c.P):'是空白'}`,d:'預排表是休假，要班表沒有寫',e:`預排表寫${pn(c.P)}，要班表沒有寫`}[c.t]}
-function cfOpt(c){return{a:[['off','給假'],['work','照預排上班']],b:[['off','給假'],['work','可以排班']],c:[['off','照要班表'],['work','照預排表']],d:[['off','給假'],['work','可以排班']],e:[['off','照預排表'],['work','不用管']]}[c.t]}
-function rCf(){
-  const l=conflicts(),u=l.filter(c=>!decOf(c)).length;
-  $('#cfs').hidden=B.single;$('#cfh').textContent=l.length?`${l.length} 件事要你決定${u?`，還有 ${u} 件`:'，都選好了'}`:'兩張表沒有衝突';
-  $('#cfp').textContent=l.length?'還沒選的，會先以「給假」處理。':'';$('#cfb').hidden=!l.length;
-  $('#cf').innerHTML=l.map((c,i)=>{const d=decOf(c);return `<div class="cf"><div><p><b>${esc(c.n)}</b>（${SN[X.by[c.n].s]}）${dl(c.k)}</p><p class="t">${c.m&&c.W==='OFF'?'<span class="must">紅字</span>　':''}${esc(cfText(c))}${(t=>t.length?`　備註「${esc(t.join('、'))}」`:'')([...new Set(c.k.map(k=>X.by[c.n].T[k-1]).filter(Boolean))])}</p></div><div class="row">${cfOpt(c).map(([v,t])=>`<button data-c="${i}" data-v="${v}" aria-pressed="${d===v}">${t}</button>`).join('')}</div></div>`}).join('');
-  return u;
-}
 const lk=()=>X.ppl.some(isL),ln_=s=>lk()?+R.l[s]:0;
 function rHm(){
   const m=margins(),f=new Set(X.free);
@@ -224,12 +193,12 @@ function rPpl(){
   $('#flt').innerHTML=FL.map(s=>`<button data-s="${s}" aria-pressed="${flt===s}">${SN[s]||'還沒選'} ${X.ppl.filter(p=>p.s===s).length} 人</button>`).join('');
   $('#pt').innerHTML='<tr><th>姓名</th><th>本月班別</th><th>一定要休</th><th>希望休</th><th>指定班</th><th>月底班</th>'+(ntOn?'<th>備註</th>':'')+'</tr>'+X.ppl.filter(p=>p.s===flt).map(p=>{const g=line1(p),t=(isL(p)?'<span class="tag">leader</span>':'')+(R.con.includes(p.n)?'<span class="tag">契約</span>':'')+(whole(p.n)?'<span class="tag">不算人力</span>':'')+(p.n===R.adm?'<span class="tag">行政班</span>':'');return `<tr><td class="name">${esc(p.n)}${t}</td><td><select data-sh="${esc(p.n)}" aria-label="${esc(p.n)}的班別">${[['','選擇'],['D','白班'],['E','小夜'],['N','大夜'],['A','行政班']].map(([v,x])=>`<option value="${v}"${p.s===v?' selected':''}>${x}</option>`).join('')}</select></td><td>${g[2].join('、')||'－'}</td><td>${g[1].join('、')||'－'}</td><td>${Object.entries(g.c).map(([c,k])=>`${esc(pn(c))}${c.includes('+')&&c[0]!=='='?'(leader)':''} ${k.join('、')}`).join('；')||'－'}</td><td>${p.H.length?`${p.H[0]==='OFF'?'休':SN[p.H[0]]} ${p.H.length} 天`:'－'}</td>${ntOn?`<td>${esc(Object.entries(p.T.reduce((a,t,i)=>(t&&(a[t]=a[t]||[]).push(i+1),a),{})).map(([t,k])=>`${k.join('、')}：${t}`).join('；'))||'－'}</td>`:''}</tr>`}).join('');
 }
-let last={u:0,bad:[]};
+let last={bad:[]};
 function rOut(){
-  rCt();if(isAB())rGap();{const v=spare(),n=X.ppl.length;$('#spr').textContent=v>n*.3?`照現在的人數，全部人合計會多出約 ${v} 天假，沒辦法每人剛好休 ${R.off} 天。`:v<-n*.3?`照現在的人數，全部人合計會少約 ${-v} 天假，沒辦法每人都休到 ${R.off} 天。`:''}last.u=rCf();rNt();last.bad=rHm();rPpl();
+  rCt();if(isAB())rGap();{const v=spare(),n=X.ppl.length;$('#spr').textContent=v>n*.3?`照現在的人數，全部人合計會多出約 ${v} 天假，沒辦法每人剛好休 ${R.off} 天。`:v<-n*.3?`照現在的人數，全部人合計會少約 ${-v} 天假，沒辦法每人都休到 ${R.off} 天。`:''}rNt();last.bad=rHm();rPpl();
   const q=X.ppl.reduce((a,p)=>{const g=line1(p);return[a[0]+g[2].length,a[1]+g[1].length]},[0,0]);
-  $('#kpi').innerHTML=`<div><b>${X.y-1911}.${X.mo}</b>${X.days} 天，假日 ${X.free.length} 天</div><div><b>${X.ppl.length}</b>位護理人員</div><div><b>${q[0]}</b>天一定要休</div><div><b>${q[1]}</b>天希望休</div><div class="${last.u||X.todo?'hot':''}"><b>${B.single?X.todo:last.u}</b>${B.single?'人還沒選班別':'件要你決定'}</div>`;
-  $('#ost').textContent=X.todo?`還有 ${X.todo} 人沒選本月班別。`:!R.h.D?'先填每天人數，才能產生內容。':[B.single?'':last.u?`還有 ${last.u} 件沒決定，先以給假處理。`:'衝突都決定好了。',last.bad.length?`${last.bad.length} 個班人力不足，排班時會從其他班別借人。`:'每天人力都夠。'].join('');
+  $('#kpi').innerHTML=`<div><b>${X.y-1911}.${X.mo}</b>${X.days} 天，假日 ${X.free.length} 天</div><div><b>${X.ppl.length}</b>位護理人員</div><div><b>${q[0]}</b>天一定要休</div><div><b>${q[1]}</b>天希望休</div><div class="${X.todo||last.bad.length?'hot':''}"><b>${X.todo||last.bad.length}</b>${X.todo?'人還沒選班別':'個班人力不足'}</div>`;
+  $('#ost').textContent=X.todo?`還有 ${X.todo} 人沒選本月班別。`:!R.h.D?'先填每天人數，才能產生內容。':[last.bad.length?`${last.bad.length} 個班人力不足，排班時會從其他班別借人。`:'每天人力都夠。'].join('');
   const no=!R.h.D||!!X.todo;remember();$('#dl').disabled=no||isAB()||R.rows.length!==3||X.ppl.some(p=>p.s==='A');$('#ai').disabled=$('#aitxt').disabled=$('#full').disabled=no;$('#code').checked=codeOn;$$('input[name=carry]').forEach(e=>e.checked=e.value===mode);$('#cyh').hidden=mode!=='1';$('#st').hidden=$('#c4').hidden=mode!=='2';rHr();$('#xl').hidden=mode==='2';$('#ai').textContent=mode==='2'?'2. 複製改條件的訊息':'2. 複製訊息';$('#go').textContent=mode==='2'?'3. 開啟 AI 助理，貼上 ↗':'3. 開啟 AI 助理，附檔並貼上 ↗';$('#gone').textContent=X.gone&&X.gone.length?`系統不會自動刪人，要手動刪掉 ${X.gone.join('、')}，不然後面的檔案傳不上去。`:'系統不會自動刪人，離職的人要手動刪掉，不然後面的檔案傳不上去。';$('#dr').textContent=`${X.y}/${X.mo}/1 到 ${X.y}/${X.mo}/${X.days}`;$('#c4').disabled=!!X.todo;$('#map').hidden=!codeOn;$('#xl').disabled=no;$('#pre').textContent=no?'':aiText(1);save();
 }
 function all(){build();rSheets();if(X){rRules();rOut()}save()}
@@ -298,7 +267,7 @@ function spec(){
     for(const n in by)pr.push({type:'shift type requirement',shiftType:[s],requiredNumPeople:+n,qualifiedPeople:['All Nurses'],date:dates(by[n]),weight:-1})}
   if(adm.length)pr.push({type:'shift type requirement',shiftType:['A'],requiredNumPeople:1,qualifiedPeople:['Admin People'],date:['ALL'],weight:-1});
   P.forEach(p=>{const g={};for(const k of all){const w=want(p,k);let c=w.c;if(!c)continue;const learn=ncOn(p.n,k)||stu.includes(p.n);if(c!=='OFF'&&c!=='K'&&c!=='A'&&learn)c=base(c)+'~';if(c!=='OFF'&&/^[DEN]$/.test(c)&&lead.includes(p.n))c=SG[c];
-      const key=c+'|'+(c==='OFF'?{1:1e7,2:1e10,3:2e9}[w.lv]:3e10);(g[key]=g[key]||[]).push(k)}
+      const key=c+'|'+(c==='OFF'?{1:1e7,2:1e10}[w.lv]:3e10);(g[key]=g[key]||[]).push(k)}
     for(const key in g){const [c,w]=key.split('|');rq([p.n],dates(g[key]),[c],+w)}
     if(!stu.includes(p.n)){const l=all.filter(k=>ncOn(p.n,k)&&!['OFF','K'].includes(want(p,k).c)),r=all.filter(k=>!l.includes(k));
       if(l.length){rq([p.n],dates(l.filter(k=>!want(p,k).c)),[p.s+'~'],3e10);rq([p.n],dates(l),['D','D+','E','E+','N','N+'],INF);rq([p.n],dates(r),['Student Shifts'],INF)}}});
@@ -335,9 +304,9 @@ let codeOn=false;try{codeOn=localStorage.getItem(KEY+':code')==='1'}catch(e){}
 const nmOf=()=>{const m=new Map(X.ppl.map((p,i)=>[p.n,'P'+String(i+1).padStart(2,'0')]));return n=>codeOn?m.get(n)||n:n};
 let mode='2',carry=true;try{mode=localStorage.getItem(KEY+':mode')||'2'}catch(e){}carry=mode!=='0';
 function how(xl){
-  const ok=(conflicts().some(c=>!decOf(c))?'除了最後「還在確認」的幾格，':'')+'資料都已經跟護理長確認過，照著做，不用再逐項問。'+(xl?'人員、每天人數和要班都在附件 Excel，請先讀完每一張工作表。':''),
+  const ok='資料都已經跟護理長確認過，照著做，不用再逐項問。'+(xl?'人員、每天人數和要班都在附件 Excel，請先讀完每一張工作表。':''),
   chk='開始最佳化之前，先檢查整個月每天每班夠不夠人。排不出來時，一次列出全部問題，寫清楚哪一天、哪一班、缺幾個人，不要只說無可行解。',
-  ord=(R.con.length?'契約 4 例 4 休 ＞ ':'')+'月初預排＝指定班 ＞ 一定要休 ＞ 不跨班別 ＞ 希望休 ＞ 避免長連假 ＞ 休假平均、少連班',
+  ord=(R.con.length?'契約 4 例 4 休 ＞ ':'')+'指定班 ＞ 一定要休 ＞ 不跨班別 ＞ 希望休 ＞ 避免長連假 ＞ 休假平均、少連班',
   end=['不可以自己降低人數或 leader 人數。','用臺灣護理長看得懂的話回答，不要用群組、權重、軟性偏好這類詞。'];
   if(mode==='2')return['以瀏覽器裡目前的設定為底，沿用原本的規則、班別和權重，只改這個月不同的條件。如果目前沒有設定，先告訴我。',
   '人員名單、上個月月底班、每個人的休假和指定班，我已經自己上傳好了，不要新增、刪除或修改，權重也不要動。'+`如果 CSV 是附在這裡要你匯入的：Request_high 全部是一定要給的，用原本高的那一級權重；Request_all 是希望休，用原本低的那一級，兩份都有的格子以 Request_high 為準。月底班第三欄是連續天數，要照天數填，不是只有前一天。`,'下面的條件都已經跟護理長確認過，照著改，不用再逐項問。',
@@ -395,7 +364,7 @@ function aiText(xl){
   if(R.adm)L.push('','【行政班】',`每天 1 人，不算在白班人數裡。${nm(R.adm)} 平日上行政班，假日休假，不上其他班，也不當 leader。`+(sub.length?`不在時由 ${ns(sub)} 依序代理，代理的人平常上白班。`:''));
   const tl=notes().filter(c=>R.nd[ck(c,c.k[0])]==='tell');if(tl.length)L.push('','【個別限制】',...tl.map(c=>`${nm(c.n)}（${dl(c.k)}）：${c.t}`));
   const ag=P.filter(p=>p.s==='A').map(p=>p.n);if(ag.length&&ordOn())L.push(...adText(nm));else if(ag.length)L.push('','【行政班】',`${ns(ag)}。${isAB()?'平日上 AA+、AA 或 AB':'平日上班'}，${R.ac==='y'?'算在白班人數裡':'不算在白班人數裡'}。`);
-  if(xl)L.push('','【附件 Excel】','「人員」：本月班別、leader、不計人力的期間，還有上個月月底最後一個班別和連續天數（連上天數和接班要接著算）。不計人力的人照常上班，只是不算人數。整個月不計人力的人，平日上班，假日盡量休。','「要班」：每人每天的要求。「必休」一定要休，「希望休」盡量給，「預排休」是月初排好的，不要調動；班別代碼、A、K 是指定班，一定要排；空白是沒有要求。'+(isAB()?'':'「'+raw('N')+'/'+raw('N+')+'」這種寫法，是 leader 當天一定要上那個班，要不要當 leader 都可以，算 leader 人數時請把他算進去。'),'「每天人數」：每天三班各要幾人、幾位 leader。');
+  if(xl)L.push('','【附件 Excel】','「人員」：本月班別、leader、不計人力的期間，還有上個月月底最後一個班別和連續天數（連上天數和接班要接著算）。不計人力的人照常上班，只是不算人數。整個月不計人力的人，平日上班，假日盡量休。','「要班」：每人每天的要求。「必休」一定要休，「希望休」盡量給；班別代碼、A、K 是指定班，一定要排；空白是沒有要求。'+(isAB()?'':'「'+raw('N')+'/'+raw('N+')+'」這種寫法，是 leader 當天一定要上那個班，要不要當 leader 都可以，算 leader 人數時請把他算進去。'),'「每天人數」：每天三班各要幾人、幾位 leader。');
   else{L.push('','【本月班別】');SH.forEach(s=>{const g=P.filter(p=>p.s===s);L.push(`${SN[s]}（${g.length} 人）：${ns(g.map(p=>p.n))}`)});
   L.push('','【leader】',ns(P.filter(p=>isL(p)&&p.n!==R.adm).map(p=>p.n))||'無',...(isAB()?['leader 照系統原本的設定處理，除了 AA+ 沒有另外的 leader 代碼。']:[]));
   if(stu.length||lr.length){L.push('','【不計人力】');if(stu.length)L.push(`整個月：${ns(stu.map(p=>p.n))}。平日上班，假日盡量休。`);if(lr.length)L.push(...lr.map(r=>`${nm(r.n)}：${r.a||D(1)} 到 ${r.b||D(X.days)}，照常上班，只是不計入人數`))}
@@ -405,9 +374,8 @@ function aiText(xl){
   if(spL().length)L.push('','【跨班支援】',...spL().map(r=>`${SN[r.a]} 的人可以支援 ${SN[r.b]}，每人每月最多 ${r.n} 天，人不夠時才用。`),'沒寫到的跨班支援一律不可以。'+(+R.tr?`${D(1)} 到 ${D(R.tr)} 延續上個月班別的不算在內。`:''));
   L.push('','【休假】',`每人目標 ${R.off} 天，盡量平均。假日休假也盡量平均，大夜的假日晚一天算。`,'沒有要假的人，避免連休 4 天以上，用重罰，不要直接禁止。',...(v=>v>P.length*.3?[`照上面的人數，全部人合計會多出約 ${v} 天假。人數還是維持剛好，每人至少休 ${R.off} 天，多的平均分給大家。`]:v<-P.length*.3?[`照上面的人數，全部人合計會少約 ${-v} 天假。人數還是維持剛好，少的平均分攤，並列出誰休不到 ${R.off} 天。`]:[])(spare()));
   if(carry)L.push('','【人員異動】',...(X.hasL?people(nm):['沒有上個月班表，請用這個月的名單比對']));
-  const F={2:[],3:[],1:[],c:[]};P.forEach(p=>{const o={1:[],2:[],3:[]},c={};all.forEach(k=>{const w=want(p,k);if(!w.c)return;if(w.c==='OFF')o[w.lv].push(k);else(c[raw(w.c)]=c[raw(w.c)]||[]).push(k)});for(const q of [1,2,3])if(o[q].length)F[q].push(`${nm(p.n)}：${o[q].join('、')}`);const e=Object.entries(c);if(e.length)F.c.push(`${nm(p.n)}：${e.map(([x,k])=>`${isL(p)&&!isAB()&&Object.values(R.sc).includes(x)?`${x}/${x}+（可當 leader）`:x} ${k.join('、')}`).join('；')}`)});
-  if(!xl&&!own)L.push('',`【指定班】一定要排（數字是幾號）`,...(F.c.length?F.c:['無']),'',`【月初預排休假】不要調動`,...(F[3].length?F[3]:['無']),'','【一定要休】',...(F[2].length?F[2]:['無']),'','【希望休】盡量給',...(F[1].length?F[1]:['無']));
-  const u=conflicts().filter(c=>!decOf(c));if(u.length)L.push('','【還在確認】先照'+(own?'已上傳的要班':xl?' Excel ':'上面的寫法')+'排，結果請特別標出這幾格',...u.map(c=>`${nm(c.n)} ${dl(c.k)}：${cfText(c)}`));
+  const F={2:[],1:[],c:[]};P.forEach(p=>{const o={1:[],2:[]},c={};all.forEach(k=>{const w=want(p,k);if(!w.c)return;if(w.c==='OFF')o[w.lv].push(k);else(c[raw(w.c)]=c[raw(w.c)]||[]).push(k)});for(const q of [1,2])if(o[q].length)F[q].push(`${nm(p.n)}：${o[q].join('、')}`);const e=Object.entries(c);if(e.length)F.c.push(`${nm(p.n)}：${e.map(([x,k])=>`${isL(p)&&!isAB()&&Object.values(R.sc).includes(x)?`${x}/${x}+（可當 leader）`:x} ${k.join('、')}`).join('；')}`)});
+  if(!xl&&!own)L.push('',`【指定班】一定要排（數字是幾號）`,...(F.c.length?F.c:['無']),'','【一定要休】',...(F[2].length?F[2]:['無']),'','【希望休】盡量給',...(F[1].length?F[1]:['無']));
   const lo={};last.bad.forEach(([r,q,d])=>{if(d>=0)lo[q]=(lo[q]||0)+1});const mny=q=>lo[q]>X.days/2,sh=last.bad.filter(([r,q,d])=>d<0||!mny(q));if(sh.length||SH.some(mny))L.push('','【已知人力緊的班】',...SH.filter(mny).map(q=>`${SN[q]}：有 ${lo[q]} 天 leader 不夠，每天需要 ${R.l[q]} 位`),...sh.map(([r,s,d,ld])=>d>=0?`${D(r.k)} ${SN[s]}：leader 只有 ${r['l'+s]} 位，需要 ${R.l[s]} 位`:`${D(r.k)} ${SN[s]}：扣掉休假後，本月該班只有 ${r[s]} 人，需要 ${need(r.k,s)} 人${r.k<=R.tr?'，可以用上個月同班的人延續':''}${spL().some(q=>q.b===s)?'，可以跨班支援':''}`));
   L.push('','【排完請回報】','1. 每天三班人數和 leader 數，只列不符的','2. 沒給的休假和沒排到的指定班：姓名、日期、原因',`3. 休假不是 ${R.off} 天的人`,'4. 沒要假卻連休 4 天以上的人，以及連上超過 '+R.soft+' 天的人','5. 你自己做的假設');
   return L.join('\n');
@@ -418,7 +386,7 @@ function csvs(){
   // a leader fixed to a shift is written as X+ only as often as the leader count needs it
   all.forEach(k=>SH.forEach(s=>{const fix=[],by=[];let free=0;X.ppl.forEach(p=>{const c=want(p,k).c;if(ncOn(p.n,k)&&!whole(p.n)&&(c||p.s)===s)by.push(p.n);if(!isL(p)||p.n===R.adm)return;if(c===s)fix.push(p);else if(!c&&p.s===s)free++});
     fix.sort((a,b)=>(b.s===s)-(a.s===s)).slice(0,Math.min(+R.l[s],Math.max(by.length?Math.min(by.length,fix.length):0,+R.l[s]-free))).forEach(p=>plus[p.n+k]=1)}));
-  const cell=(p,k,hi)=>{const q=want(p,k);if(!q.c||hi&&q.c==='OFF'&&(q.lv===1||q.lv===3&&p.W[k-1]==='OFF'&&!p.C[k-1]))return'';if(q.c==='OFF')return'OFF';if(ncOn(p.n,k)&&!whole(p.n)&&/^[DEN]/.test(q.c))return'K';return raw(plus[p.n+k]&&!isAB()?q.c+'+':q.c)};
+  const cell=(p,k,hi)=>{const q=want(p,k);if(!q.c||hi&&q.c==='OFF'&&q.lv===1)return'';if(q.c==='OFF')return'OFF';if(ncOn(p.n,k)&&!whole(p.n)&&/^[DEN]/.test(q.c))return'K';return raw(plus[p.n+k]&&!isAB()?q.c+'+':q.c)};
   const kk=(p,k,hi)=>cell(p,k,hi)||(!want(p,k).c&&!whole(p.n)&&ncOn(p.n,k)?'K':''),grid=hi=>X.ppl.map(p=>[nm(p.n),...all.map(k=>kk(p,k,hi))].join(',')).join('\n')+'\n',w=R.ward||'病房',t=`${X.y-1911}${String(X.mo).padStart(2,'0')}`;
   return{[`${w}_名單_${t}.csv`]:X.ppl.map(p=>nm(p.n)).join('\n')+'\n',[`${w}_月底班_${t}.csv`]:X.ppl.map(p=>`${nm(p.n)},${raw(p.H[0]||'OFF')},${p.H.length||1}`).join('\n')+'\n',[`${w}_Request_all_${t}.csv`]:grid(0),[`${w}_Request_high_${t}.csv`]:grid(1)};
 }
@@ -429,13 +397,13 @@ function tables(){
   const span=n=>whole(n)?'整個月':R.nc.filter(r=>r.n===n).map(r=>`${r.a||D(1)}～${r.b||D(X.days)}`).join('、');
   return [
     ['人員',[8,10,8,8,14,14,10,12],[['姓名','本月班別','契約','leader','行政班','不計人力','月底班','月底連續天數'],...X.ppl.map(p=>[nm(p.n),SN[p.s]||'',R.con.includes(p.n)?'是':'',isL(p)&&p.n!==R.adm?'是':'',p.n===R.adm?'主要':adm.includes(p.n)?`代理 ${adm.indexOf(p.n)}`:'',span(p.n),raw(p.H[0])||'',p.H.length||''])]],
-    ['要班',[10,...all.map(()=>7)],[['姓名',...all.map(D)],['星期',...all.map(k=>w(k)+(X.free.includes(k)?' 假日':''))],...X.ppl.map(p=>[nm(p.n),...all.map(k=>{const q=want(p,k);return q.c==='OFF'?{1:'希望休',2:'必休',3:'預排休'}[q.lv]:isL(p)&&!isAB()&&/^[DEN]$/.test(q.c)?`${raw(q.c)}/${raw(q.c)}+`:raw(q.c)})])]],
+    ['要班',[10,...all.map(()=>7)],[['姓名',...all.map(D)],['星期',...all.map(k=>w(k)+(X.free.includes(k)?' 假日':''))],...X.ppl.map(p=>[nm(p.n),...all.map(k=>{const q=want(p,k);return q.c==='OFF'?{1:'希望休',2:'必休'}[q.lv]:isL(p)&&!isAB()&&/^[DEN]$/.test(q.c)?`${raw(q.c)}/${raw(q.c)}+`:raw(q.c)})])]],
     ['每天人數',[8,8,10,...R.rows.map(()=>8),12,12,12],[['日期','星期','假日',...R.rows.map(r=>r.c),'白班 leader','小夜 leader','大夜 leader'],...all.map(k=>[D(k),w(k),['','週六','週日','國定假日'][dt(k)],...dayN(k),...SH.map(s=>+R.l[s])])]]
   ];
 }
 async function xlsx(){
   const z=new JSZip(),ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',t=tables(),rn='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-  const col=i=>{let o='';for(i++;i;i=(i-1)/26|0)o=String.fromCharCode(65+(i-1)%26)+o;return o},st=(v,r)=>r===0?1:v==='必休'||v==='預排休'?2:v==='希望休'?3:/^[DENAK][+~]?(\/[DEN]\+)?$/.test(v)?4:0;
+  const col=i=>{let o='';for(i++;i;i=(i-1)/26|0)o=String.fromCharCode(65+(i-1)%26)+o;return o},st=(v,r)=>r===0?1:v==='必休'?2:v==='希望休'?3:/^[DENAK][+~]?(\/[DEN]\+)?$/.test(v)?4:0;
   z.file('[Content_Types].xml',H+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${t.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`);
   z.file('_rels/.rels',H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="${rn}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
   z.file('xl/workbook.xml',H+`<workbook ${ns} xmlns:r="${rn}"><sheets>${t.map((s,i)=>`<sheet name="${s[0]}" sheetId="${i+1}" r:id="r${i+1}"/>`).join('')}</sheets></workbook>`);
@@ -456,8 +424,7 @@ function summary(){
   return L.join('\n');
 }
 function askText(){
-  const c=conflicts().filter(c=>!decOf(c)),L=[`您好，${X.mo} 月排班有幾個地方想跟您確認：`];let i=1;
-  c.forEach(c=>L.push(`${i++}. ${c.n} ${dl(c.k)}：${cfText(c)}。要${cfOpt(c).map(o=>o[1]).join('，還是')}？`));
+  const L=[`您好，${X.mo} 月排班有幾個地方想跟您確認：`];let i=1;
   last.bad.forEach(([r,s,d,ld])=>L.push(`${i++}. ${D(r.k)} ${SN[s]}：${d<0?`扣掉休假後只有 ${r[s]} 人，需要 ${need(r.k,s)} 人`:`leader 只有 ${r['l'+s]} 位，需要 ${R.l[s]} 位`}。人數要調整，還是有人可以支援？`));
   return i>1?L.concat('謝謝！').join('\n'):'';
 }
@@ -525,9 +492,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset,num=v=>v.tri
   else if(d.dv){const v=num(t.value);if(v===''||v===+dflt(+d.dv.slice(0,-1),d.dv.slice(-1)))delete R.dv[d.dv];else R.dv[d.dv]=v}
   else return;rOut()});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.c!=null){const c=conflicts()[+d.c],v=decOf(c)===d.v?'':d.v;c.k.forEach(k=>v?R.dec[ck(c,k)]=v:delete R.dec[ck(c,k)]);const i=d.c;rOut();$(`[data-c="${i}"][data-v="${d.v}"]`)?.focus()}
-  else if(d.nt!=null){const c=notes()[+d.nt],v=R.nd[ck(c,c.k[0])]===d.v?'':d.v;c.k.forEach(k=>v?R.nd[ck(c,k)]=v:delete R.nd[ck(c,k)]);rOut();$(`[data-nt="${d.nt}"][data-v="${d.v}"]`)?.focus()}
-  else if(d.all!=null){R.dec={};if(d.all)conflicts().forEach(c=>c.k.forEach(k=>R.dec[ck(c,k)]=d.all));rOut()}
+  if(d.nt!=null){const c=notes()[+d.nt],v=R.nd[ck(c,c.k[0])]===d.v?'':d.v;c.k.forEach(k=>v?R.nd[ck(c,k)]=v:delete R.nd[ck(c,k)]);rOut();$(`[data-nt="${d.nt}"][data-v="${d.v}"]`)?.focus()}
   else if(d.s!=null){flt=d.s;rPpl()}
   else if(d.ld){const i=R.lead.indexOf(d.ld);i<0?R.lead.push(d.ld):R.lead.splice(i,1);t.setAttribute('aria-pressed',i<0);rOut()}
   else if(d.ct){const i=R.con.indexOf(d.ct);i<0?R.con.push(d.ct):R.con.splice(i,1);t.setAttribute('aria-pressed',i<0);rOut()}
